@@ -1,8 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { pgsql } from "@/lib/database";
-import { TankAssetStatusEnum, TankProjectStatusEnum, TankProjectTypeEnum, ProcessStatusEnum } from "generated/prisma";
+import { TankProjectStatusEnum, TankProjectTypeEnum, ProcessStatusEnum } from "generated/prisma";
 import { ProcessGenerationService } from "@/services/process-generation.service";
-import { recalculateTankAssetStatus } from "@/services/tank-asset-status.service";
 import { reconcileProjectStatusFromProcesses } from "@/services/project-status.service";
 import { TankProjectRepository } from "./tank-project.repository";
 import { CreateTankProjectRequest, ListTankProjectsQuery, UpdateTankProjectRequest } from "./tank-project.schema";
@@ -49,18 +48,10 @@ export class TankProjectService {
   static async createProject(data: CreateTankProjectRequest, createdBy: string) {
     const tank = await pgsql.tank.findFirst({
       where: { id: data.tankId, deletedAt: null },
-      select: { id: true, tankNo: true, hasSteamCoil: true, assetStatus: true },
+      select: { id: true, tankNo: true },
     });
     if (!tank) {
       throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
-    }
-
-    // A decommissioned tank is permanently retired — no new engagement of any type.
-    if (tank.assetStatus === TankAssetStatusEnum.DECOMMISSIONED) {
-      throw new HTTPException(422, {
-        message: "Cannot create project for a decommissioned tank.",
-        cause: "TANK_DECOMMISSIONED",
-      });
     }
 
     // One active project per tank: block a second engagement while one is still open,
@@ -106,10 +97,8 @@ export class TankProjectService {
       });
 
       if (generateProcesses) {
-        await ProcessGenerationService.generateProcessesForProject(tx, created.id, tank.hasSteamCoil, data.processTemplateIds);
+        await ProcessGenerationService.generateProcessesForProject(tx, created.id, data.processTemplateIds);
       }
-
-      await recalculateTankAssetStatus(data.tankId, tx);
       return created;
     });
 
@@ -191,7 +180,7 @@ export class TankProjectService {
       });
     }
     const created = await pgsql.$transaction(async (tx) => {
-      const generated = await ProcessGenerationService.generateProcessesForProject(tx, id, project.tank?.hasSteamCoil ?? false, processTemplateIds);
+      const generated = await ProcessGenerationService.generateProcessesForProject(tx, id, processTemplateIds);
       // Adding a NOT_STARTED process changes whether every process is completed, so the same
       // reconciliation runs here as on a status change. The guard above already refuses a
       // COMPLETED project, so in practice this only repairs an out-of-sync IN_PROGRESS one.
@@ -221,8 +210,6 @@ export class TankProjectService {
       }
     }
 
-    const statusChanged = data.status !== undefined && data.status !== project.status;
-
     await TankProjectRepository.update(id, {
       projectNo: data.projectNo,
       type: data.type,
@@ -236,10 +223,6 @@ export class TankProjectService {
       remarks: data.remarks,
     });
 
-    if (statusChanged) {
-      await recalculateTankAssetStatus(project.tankId);
-    }
-
     return TankProjectRepository.findById(id);
   }
 
@@ -249,6 +232,5 @@ export class TankProjectService {
       throw new HTTPException(404, { message: "Tank project not found", cause: "PROJECT_NOT_FOUND" });
     }
     await TankProjectRepository.softDelete(id);
-    await recalculateTankAssetStatus(project.tankId);
   }
 }

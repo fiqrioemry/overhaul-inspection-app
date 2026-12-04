@@ -35,7 +35,7 @@ export interface TestRecordItem {
     project: {
       id: string;
       projectNo: string;
-      tank: { id: string; tankNo: string; tankName: string | null };
+      tank: { id: string; tankNo: string };
     };
   } | null;
   createdByUser: { id: string; name: string } | null;

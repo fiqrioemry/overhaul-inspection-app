@@ -1,5 +1,5 @@
 import { pgsql } from "@/lib/database";
-import { Prisma, TankProjectStatusEnum } from "generated/prisma";
+import { Prisma, TankCategoryEnum, TankProjectStatusEnum } from "generated/prisma";
 
 const ACTIVE_PROJECT_STATUSES: TankProjectStatusEnum[] = [
   TankProjectStatusEnum.PLANNED,
@@ -50,16 +50,15 @@ export class TankRepository {
     });
   }
 
-  static async findMany(query: { search?: string; assetStatus?: string; page: number; limit: number }) {
-    const { search, assetStatus, page, limit } = query;
+  static async findMany(query: { search?: string; category?: TankCategoryEnum; page: number; limit: number }) {
+    const { search, category, page, limit } = query;
     const skip = (page - 1) * limit;
     const where: Prisma.TankWhereInput = {
       deletedAt: null,
-      ...(assetStatus && { assetStatus: assetStatus as any }),
+      ...(category && { category }),
       ...(search && {
         OR: [
           { tankNo: { contains: search, mode: "insensitive" } },
-          { tankName: { contains: search, mode: "insensitive" } },
         ],
       }),
     };

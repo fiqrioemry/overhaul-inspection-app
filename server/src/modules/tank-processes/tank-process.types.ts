@@ -16,7 +16,7 @@ export interface TankProcessDetail {
     projectNo: string;
     type: string;
     status: string;
-    tank: { id: string; tankNo: string; tankName: string | null; hasSteamCoil: boolean };
+    tank: { id: string; tankNo: string };
   };
   processTemplate: {
     id: string;

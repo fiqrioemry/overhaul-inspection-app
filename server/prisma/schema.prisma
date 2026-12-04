@@ -232,11 +232,9 @@ enum TankServiceEnum {
   OTHER
 }
 
-enum TankAssetStatusEnum {
-  OPERATIONAL
-  UNDER_OVERHAUL
-  OUT_OF_SERVICE
-  DECOMMISSIONED
+enum TankCategoryEnum {
+  OVERHAUL
+  NON_OVERHAUL
 }
 
 enum TankProjectTypeEnum {
@@ -602,16 +600,15 @@ model Tank {
   // Prisma cannot express filtered/partial unique indexes in the schema, so it is managed
   // by raw SQL in that migration — do NOT re-add @unique here.
   tankNo               String              @map("tank_no")
-  tankName             String?             @map("tank_name")
   diameterMm           Float?              @map("diameter_mm")
   heightMm             Float?              @map("height_mm")
   shellCourseCount     Int?                @map("shell_course_count")
-  bottomPlateDimension String?             @map("bottom_plate_dimension")
-  hasSteamCoil         Boolean             @default(false) @map("has_steam_coil")
   location             TankLocationEnum?   @map("location")
   capacityM3           Float?              @map("capacity_m3")
   service              TankServiceEnum?    @map("service")
-  assetStatus          TankAssetStatusEnum @default(OPERATIONAL) @map("asset_status")
+  category             TankCategoryEnum    @default(NON_OVERHAUL) @map("category")
+  qcInspector          String?             @map("qc_inspector")
+  contractorName       String?             @map("contractor_name")
   createdBy            String?             @map("created_by")
   createdAt            DateTime            @default(now()) @map("created_at")
   updatedAt            DateTime            @updatedAt @map("updated_at")
@@ -629,7 +626,7 @@ model Tank {
   attachments        TankAttachment[]
   inspectionRequests InspectionRequest[]
 
-  @@index([assetStatus])
+  @@index([category])
   @@index([deletedAt])
   @@map("tanks")
 }

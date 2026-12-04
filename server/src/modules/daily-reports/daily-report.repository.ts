@@ -13,7 +13,6 @@ const attachmentSelect = {
 const tankSelect = {
   id: true,
   tankNo: true,
-  tankName: true,
   location: true,
 } as const;
 
@@ -105,7 +104,6 @@ export class DailyReportRepository {
           { title: { contains: search, mode: "insensitive" } },
           { description: { contains: search, mode: "insensitive" } },
           { tank: { tankNo: { contains: search, mode: "insensitive" } } },
-          { tank: { tankName: { contains: search, mode: "insensitive" } } },
         ],
       }),
     };
@@ -173,7 +171,7 @@ export class DailyReportRepository {
   static async findTankOptions() {
     return pgsql.tank.findMany({
       where: { deletedAt: null },
-      select: { id: true, tankNo: true, tankName: true },
+      select: { id: true, tankNo: true },
       orderBy: { tankNo: "asc" },
     });
   }

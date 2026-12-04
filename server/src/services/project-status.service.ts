@@ -1,7 +1,6 @@
 import { Prisma, ProcessStatusEnum, TankProjectStatusEnum } from "generated/prisma";
 import { UserRepository } from "@/modules/users/user.repository";
 import { tankProjectAction } from "@/config/constant/tank-project.constant";
-import { recalculateTankAssetStatus } from "./tank-asset-status.service";
 
 /**
  * Statuses a reconciliation must never overwrite. CANCELLED is a deliberate operator decision
@@ -89,12 +88,6 @@ export async function reconcileProjectStatusFromProcesses(
       actualFinishDate: nextStatus === TankProjectStatusEnum.COMPLETED ? new Date() : null,
     },
   });
-
-  // Tank.assetStatus is derived from whether the tank has an active project, and every existing
-  // project-status write recalculates it (createProject/updateProject/deleteProject). An
-  // automatic transition is no different: skipping it would leave a tank UNDER_OVERHAUL with no
-  // active project.
-  await recalculateTankAssetStatus(project.tankId, tx);
 
   if (context.actorUserId) {
     await UserRepository.createActivityLog(tx, {

@@ -17,15 +17,15 @@ export interface TankActiveProjectRef {
 export interface TankListItem {
   id: string;
   tankNo: string;
-  tankName: string | null;
-  assetStatus: string;
+  category: string;
+  qcInspector: string | null;
+  contractorName: string | null;
   location: string | null;
   capacityM3: number | null;
   service: string | null;
   diameterMm: number | null;
   heightMm: number | null;
   shellCourseCount: number | null;
-  hasSteamCoil: boolean;
   createdAt: Date;
   updatedAt: Date;
   activeProject: TankActiveProjectRef | null;
@@ -52,16 +52,15 @@ export interface TankAttachment {
 export interface TankDetail {
   id: string;
   tankNo: string;
-  tankName: string | null;
-  assetStatus: string;
+  category: string;
+  qcInspector: string | null;
+  contractorName: string | null;
   location: string | null;
   capacityM3: number | null;
   service: string | null;
   diameterMm: number | null;
   heightMm: number | null;
   shellCourseCount: number | null;
-  bottomPlateDimension: string | null;
-  hasSteamCoil: boolean;
   createdAt: Date;
   updatedAt: Date;
   createdByUser: { id: string; name: string } | null;

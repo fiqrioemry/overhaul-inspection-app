@@ -32,7 +32,7 @@ export interface DailyReportListItem {
   createdAt: Date;
   updatedAt: Date;
   inspectionCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
-  tank: { id: string; tankNo: string; tankName: string | null; location: string | null } | null;
+  tank: { id: string; tankNo: string; location: string | null } | null;
   project: {
     id: string;
     projectNo: string;

@@ -3,7 +3,7 @@ import {
   FindingStatusEnum,
   InspectionRequestStatusEnum,
   ProcessStatusEnum,
-  TankAssetStatusEnum,
+  TankCategoryEnum,
   TankLocationEnum,
   TankProjectStatusEnum,
 } from "generated/prisma";
@@ -96,7 +96,7 @@ export function foldTankLocationCounts(rows: Array<{ location: TankLocationEnum 
 }
 
 /**
- * One grouped query instead of a count per location. Scoped to UNDER_OVERHAUL so the
+ * One grouped query instead of a count per location. Scoped to category OVERHAUL so the
  * breakdown is the `tanks.underOverhaul` figure split per site — the dashboard shows the two
  * side by side and they must agree. Tanks with a NULL location are kept under `unassigned`
  * rather than dropped, so the values always sum back to `underOverhaul`.
@@ -104,7 +104,7 @@ export function foldTankLocationCounts(rows: Array<{ location: TankLocationEnum 
 async function countUnderOverhaulTanksByLocation(): Promise<TanksByLocation> {
   const grouped = await pgsql.tank.groupBy({
     by: ["location"],
-    where: { deletedAt: null, assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL },
+    where: { deletedAt: null, category: TankCategoryEnum.OVERHAUL },
     _count: { _all: true },
   });
   return foldTankLocationCounts(grouped);
@@ -129,8 +129,8 @@ export class DashboardService {
       completedProcesses,
     ] = await Promise.all([
       pgsql.tank.count({ where: { deletedAt: null } }),
-      pgsql.tank.count({ where: { deletedAt: null, assetStatus: TankAssetStatusEnum.OPERATIONAL } }),
-      pgsql.tank.count({ where: { deletedAt: null, assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL } }),
+      pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.NON_OVERHAUL } }),
+      pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.OVERHAUL } }),
       // Single EXISTS-style count — no per-tank round trip.
       pgsql.tank.count({
         where: { deletedAt: null, projects: { some: { deletedAt: null, status: TankProjectStatusEnum.COMPLETED } } },
@@ -174,7 +174,7 @@ export class DashboardService {
       orderBy: { createdAt: "desc" },
       take: 50,
       include: {
-        tank: { select: { id: true, tankNo: true, tankName: true } },
+        tank: { select: { id: true, tankNo: true } },
         contractorCompany: { select: { id: true, name: true } },
         inspectionCompany: { select: { id: true, name: true } },
         processes: {
@@ -258,7 +258,7 @@ export class DashboardService {
         orderBy: { createdAt: "desc" },
         take: limit,
         include: {
-          tank: { select: { id: true, tankNo: true, tankName: true } },
+          tank: { select: { id: true, tankNo: true } },
           tankProcess: { select: { id: true, name: true } },
           inspector: { select: { id: true, name: true } },
           _count: { select: { attachments: true } },
@@ -296,7 +296,7 @@ export class DashboardService {
         orderBy: { createdAt: "desc" },
         take: limit,
         include: {
-          tank: { select: { id: true, tankNo: true, tankName: true } },
+          tank: { select: { id: true, tankNo: true } },
           tankProcess: { select: { id: true, name: true } },
           items: {
             orderBy: { sortOrder: "asc" },

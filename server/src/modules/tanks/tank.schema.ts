@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { TankAssetStatusEnum, TankLocationEnum, TankServiceEnum } from "generated/prisma";
+import { TankCategoryEnum, TankLocationEnum, TankServiceEnum } from "generated/prisma";
 
-// UNDER_OVERHAUL is system-managed (derived from active projects) and must never be
-// accepted from a manual create/update payload. recalculateTankAssetStatus sets it internally.
-const manualAssetStatus = z.enum([
-  TankAssetStatusEnum.OPERATIONAL,
-  TankAssetStatusEnum.OUT_OF_SERVICE,
-  TankAssetStatusEnum.DECOMMISSIONED,
-]);
+// Optional free-text field where an empty string clears the stored value.
+const optionalName = z
+  .string()
+  .trim()
+  .max(150)
+  .transform((value) => value || null)
+  .optional();
 
 export const shellCourseInput = z.object({
   courseNo: z.number().int().min(1),
@@ -21,16 +21,17 @@ export type ShellCourseInput = z.infer<typeof shellCourseInput>;
 // (contractor, inspection company, schedule dates, workflow) live on TankProject.
 export const createTankRequest = z.object({
   tankNo: z.string().min(1).max(50),
-  tankName: z.string().max(200).optional(),
   location: z.nativeEnum(TankLocationEnum).optional(),
   capacityM3: z.number().positive().optional(),
   service: z.nativeEnum(TankServiceEnum).optional(),
   diameterMm: z.number().positive().optional(),
   heightMm: z.number().positive().optional(),
   shellCourseCount: z.number().int().min(1).optional(),
-  bottomPlateDimension: z.string().max(100).optional(),
-  hasSteamCoil: z.boolean().default(false),
-  assetStatus: manualAssetStatus.optional(),
+  // No Zod default: updateTankRequest derives from this schema, and a default would
+  // overwrite the stored category on every PATCH that omits it. Prisma owns the default.
+  category: z.nativeEnum(TankCategoryEnum).optional(),
+  qcInspector: optionalName,
+  contractorName: optionalName,
   shellCourses: z.array(shellCourseInput).optional(),
   newFileCaptions: z.array(z.string().max(300)).optional(),
 });
@@ -44,8 +45,7 @@ export type UpdateTankRequest = z.infer<typeof updateTankRequest>;
 
 export const listTanksQuery = z.object({
   search: z.string().optional(),
-  // Filtering may target any status, including the system-managed UNDER_OVERHAUL.
-  assetStatus: z.nativeEnum(TankAssetStatusEnum).optional(),
+  category: z.nativeEnum(TankCategoryEnum).optional(),
   page: z.string().default("1").transform(Number),
   limit: z.string().default("10").transform(Number),
 });

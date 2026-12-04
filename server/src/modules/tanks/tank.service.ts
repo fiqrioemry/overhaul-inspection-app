@@ -84,16 +84,15 @@ export class TankService {
       const newTank = await tx.tank.create({
         data: {
           tankNo: data.tankNo, // uniqueness re-checked at DB level by tanks_tank_no_active_unique
-          tankName: data.tankName,
           location: data.location,
           capacityM3: data.capacityM3,
           service: data.service,
           diameterMm: data.diameterMm,
           heightMm: data.heightMm,
           shellCourseCount: data.shellCourseCount,
-          bottomPlateDimension: data.bottomPlateDimension,
-          hasSteamCoil: data.hasSteamCoil,
-          assetStatus: data.assetStatus,
+          category: data.category,
+          qcInspector: data.qcInspector,
+          contractorName: data.contractorName,
           createdBy,
         },
       });
@@ -154,15 +153,15 @@ export class TankService {
     const data: TankListItem[] = tanks.map((t) => ({
       id: t.id,
       tankNo: t.tankNo,
-      tankName: t.tankName,
-      assetStatus: t.assetStatus,
+      category: t.category,
+      qcInspector: t.qcInspector,
+      contractorName: t.contractorName,
       location: t.location,
       capacityM3: t.capacityM3,
       service: t.service,
       diameterMm: t.diameterMm,
       heightMm: t.heightMm,
       shellCourseCount: t.shellCourseCount,
-      hasSteamCoil: t.hasSteamCoil,
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
       activeProject: t.projects[0] ?? null,

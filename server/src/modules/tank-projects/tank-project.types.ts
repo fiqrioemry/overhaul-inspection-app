@@ -25,7 +25,7 @@ export interface TankProjectListItem {
   actualFinishDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  tank: { id: string; tankNo: string; tankName: string | null; location: string | null; service: string | null } | null;
+  tank: { id: string; tankNo: string; location: string | null; service: string | null } | null;
   contractorCompany: { id: string; name: string } | null;
   inspectionCompany: { id: string; name: string } | null;
   progress: TankProjectProgress;

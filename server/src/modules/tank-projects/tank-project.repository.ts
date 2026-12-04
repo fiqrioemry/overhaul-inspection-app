@@ -16,7 +16,7 @@ export class TankProjectRepository {
     return pgsql.tankProject.findFirst({
       where: { id, deletedAt: null },
       include: {
-        tank: { select: { id: true, tankNo: true, tankName: true, location: true, service: true, hasSteamCoil: true } },
+        tank: { select: { id: true, tankNo: true, location: true, service: true } },
         contractorCompany: { select: { id: true, name: true, type: true } },
         inspectionCompany: { select: { id: true, name: true, type: true } },
         createdByUser: { select: { id: true, name: true } },
@@ -50,7 +50,6 @@ export class TankProjectRepository {
         OR: [
           { projectNo: { contains: search, mode: "insensitive" } },
           { tank: { tankNo: { contains: search, mode: "insensitive" } } },
-          { tank: { tankName: { contains: search, mode: "insensitive" } } },
         ],
       }),
     };
@@ -62,7 +61,7 @@ export class TankProjectRepository {
         take: limit,
         orderBy: { createdAt: "desc" },
         include: {
-          tank: { select: { id: true, tankNo: true, tankName: true, location: true, service: true } },
+          tank: { select: { id: true, tankNo: true, location: true, service: true } },
           contractorCompany: { select: { id: true, name: true } },
           inspectionCompany: { select: { id: true, name: true } },
           processes: {

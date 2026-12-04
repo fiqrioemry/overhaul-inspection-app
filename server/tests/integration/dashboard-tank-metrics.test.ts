@@ -13,14 +13,14 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { pgsql } from "@/lib/database";
-import { TankAssetStatusEnum, TankLocationEnum, TankProjectStatusEnum } from "generated/prisma";
+import { TankCategoryEnum, TankLocationEnum, TankProjectStatusEnum } from "generated/prisma";
 import { DashboardService, foldTankLocationCounts } from "@/modules/dashboard/dashboard.service";
 import type { DashboardSummary } from "@/modules/dashboard/dashboard.types";
 
 const createdTankIds: string[] = [];
 
 async function createTank(options: {
-  assetStatus: TankAssetStatusEnum;
+  category: TankCategoryEnum;
   location?: TankLocationEnum | null;
   deleted?: boolean;
   project?: { status: TankProjectStatusEnum; deleted?: boolean };
@@ -28,7 +28,7 @@ async function createTank(options: {
   const tank = await pgsql.tank.create({
     data: {
       tankNo: `TEST-DASH-${crypto.randomUUID()}`,
-      assetStatus: options.assetStatus,
+      category: options.category,
       location: options.location ?? null,
       deletedAt: options.deleted ? new Date() : null,
     },
@@ -55,40 +55,40 @@ beforeAll(async () => {
   baseline = await DashboardService.getSummary();
 
   // 1-2: plainly under overhaul, one per site.
-  await createTank({ assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL, location: TankLocationEnum.SUNGAI_GERONG });
-  await createTank({ assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL, location: TankLocationEnum.PLADJU });
-  // 3: overhaul finished — back to OPERATIONAL with a COMPLETED project behind it.
+  await createTank({ category: TankCategoryEnum.OVERHAUL, location: TankLocationEnum.SUNGAI_GERONG });
+  await createTank({ category: TankCategoryEnum.OVERHAUL, location: TankLocationEnum.PLADJU });
+  // 3: overhaul finished — NON_OVERHAUL with a COMPLETED project behind it.
   await createTank({
-    assetStatus: TankAssetStatusEnum.OPERATIONAL,
+    category: TankCategoryEnum.NON_OVERHAUL,
     location: TankLocationEnum.SUNGAI_GERONG,
     project: { status: TankProjectStatusEnum.COMPLETED },
   });
-  // 4-5: statuses that are neither in progress nor completed, but still occupy a site.
-  await createTank({ assetStatus: TankAssetStatusEnum.OUT_OF_SERVICE, location: TankLocationEnum.PLADJU });
-  await createTank({ assetStatus: TankAssetStatusEnum.DECOMMISSIONED, location: TankLocationEnum.SUNGAI_GERONG });
+  // 4-5: not under overhaul and never had a project, but still occupy a site.
+  await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: TankLocationEnum.PLADJU });
+  await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: TankLocationEnum.SUNGAI_GERONG });
   // 6: soft-deleted — must not reach any count, despite matching both metrics.
   await createTank({
-    assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL,
+    category: TankCategoryEnum.OVERHAUL,
     location: TankLocationEnum.SUNGAI_GERONG,
     deleted: true,
     project: { status: TankProjectStatusEnum.COMPLETED },
   });
   // 7: completed but sited nowhere — counts as completed, counts at neither location.
-  await createTank({ assetStatus: TankAssetStatusEnum.OPERATIONAL, location: null, project: { status: TankProjectStatusEnum.COMPLETED } });
+  await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: null, project: { status: TankProjectStatusEnum.COMPLETED } });
   // 8: under overhaul with a still-running project — in progress, not completed.
   await createTank({
-    assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL,
+    category: TankCategoryEnum.OVERHAUL,
     location: TankLocationEnum.PLADJU,
     project: { status: TankProjectStatusEnum.IN_PROGRESS },
   });
   // 9: its only COMPLETED project is soft-deleted — must not count as completed.
   await createTank({
-    assetStatus: TankAssetStatusEnum.OPERATIONAL,
+    category: TankCategoryEnum.NON_OVERHAUL,
     location: TankLocationEnum.PLADJU,
     project: { status: TankProjectStatusEnum.COMPLETED, deleted: true },
   });
   // 10: under overhaul but sited nowhere — belongs to `unassigned`, never to a site.
-  await createTank({ assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL, location: null });
+  await createTank({ category: TankCategoryEnum.OVERHAUL, location: null });
 
   after = await DashboardService.getSummary();
 });
@@ -100,21 +100,21 @@ afterAll(async () => {
 });
 
 describe("DashboardService.getSummary — tank metrics", () => {
-  test("under-overhaul count includes only tanks whose asset status is UNDER_OVERHAUL (case 1)", () => {
-    // Fixtures 1, 2, 8 and 10. Fixture 6 matches the status but is soft-deleted.
+  test("under-overhaul count includes only tanks whose category is OVERHAUL (case 1)", () => {
+    // Fixtures 1, 2, 8 and 10. Fixture 6 matches the category but is soft-deleted.
     expect(after.tanks.underOverhaul - baseline.tanks.underOverhaul).toBe(4);
   });
 
   test("the 'in progress' figure is the same count as the card's primary value (case 2)", async () => {
     // The card renders tanks.underOverhaul both as the headline number and as "x in progress",
     // so there is a single source for both and it agrees with a direct query.
-    const direct = await pgsql.tank.count({ where: { deletedAt: null, assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL } });
+    const direct = await pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.OVERHAUL } });
     expect(after.tanks.underOverhaul).toBe(direct);
   });
 
   test("completed count includes only tanks with a completed overhaul (case 3)", () => {
     // Fixtures 3 and 7. Fixture 8 is still running, fixture 9's project is soft-deleted,
-    // and the other OPERATIONAL/OUT_OF_SERVICE tanks never had a project at all.
+    // and the other NON_OVERHAUL tanks never had a project at all.
     expect(after.tanks.completed - baseline.tanks.completed).toBe(2);
   });
 
@@ -138,14 +138,14 @@ describe("DashboardService.getSummary — tank metrics", () => {
   });
 
   test("location counts cover only tanks under overhaul (case 7)", async () => {
-    const where = { deletedAt: null, assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL };
+    const where = { deletedAt: null, category: TankCategoryEnum.OVERHAUL };
     const sungaiGerong = await pgsql.tank.count({ where: { ...where, location: TankLocationEnum.SUNGAI_GERONG } });
     const pladju = await pgsql.tank.count({ where: { ...where, location: TankLocationEnum.PLADJU } });
 
     expect(after.tanks.byLocation.sungaiGerong).toBe(sungaiGerong);
     expect(after.tanks.byLocation.pladju).toBe(pladju);
 
-    // The fixtures deliberately include OPERATIONAL, OUT_OF_SERVICE and DECOMMISSIONED tanks
+    // The fixtures deliberately include NON_OVERHAUL tanks
     // at both sites; none of them may reach the breakdown.
     const sited = await pgsql.tank.count({ where: { deletedAt: null, location: { not: null } } });
     expect(sungaiGerong + pladju).toBeLessThan(sited);

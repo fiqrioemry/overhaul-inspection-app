@@ -48,7 +48,7 @@ export interface AIGenerateResult {
 
 function buildSystemPrompt(
   activityType: string,
-  tank: { tankNo: string; tankName: string | null; location: string | null; service: string | null; capacityM3: number | null } | null,
+  tank: { tankNo: string; location: string | null; service: string | null; capacityM3: number | null } | null,
   processName: string | undefined,
   location: string | undefined,
   descriptionDraft: string | undefined,
@@ -59,7 +59,6 @@ function buildSystemPrompt(
     "",
     "KONTEKS PEKERJAAN:",
     tank ? `- Nomor Tangki: ${tank.tankNo}` : "- Kegiatan umum (tidak terkait tangki tertentu)",
-    tank?.tankName ? `- Nama Tangki: ${tank.tankName}` : null,
     tank?.location ? `- Lokasi: ${LOCATION_LABELS[tank.location] ?? tank.location}` : location ? `- Lokasi: ${LOCATION_LABELS[location] ?? location}` : null,
     tank?.service ? `- Produk/Service: ${tank.service.replace(/_/g, " ")}` : null,
     tank?.capacityM3 ? `- Kapasitas: ${tank.capacityM3} m³` : null,
@@ -137,11 +136,11 @@ export class DailyReportAIService {
     }
 
     // tankId is optional: general daily reports are documented without tankgit  context.
-    let tank: { tankNo: string; tankName: string | null; location: string | null; service: string | null; capacityM3: number | null } | null = null;
+    let tank: { tankNo: string; location: string | null; service: string | null; capacityM3: number | null } | null = null;
     if (tankId) {
       tank = await pgsql.tank.findUnique({
         where: { id: tankId },
-        select: { tankNo: true, tankName: true, location: true, service: true, capacityM3: true },
+        select: { tankNo: true, location: true, service: true, capacityM3: true },
       });
       if (!tank) throw new HTTPException(404, { message: "Tank not found" });
     }

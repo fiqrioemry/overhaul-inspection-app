@@ -14,14 +14,13 @@ export interface TanksByLocation {
 export interface DashboardSummary {
   tanks: {
     total: number;
+    /** Tanks with category NON_OVERHAUL. */
     operational: number;
-    /** Tanks currently in overhaul (Tank.assetStatus = UNDER_OVERHAUL). */
+    /** Tanks currently in overhaul (Tank.category = OVERHAUL). */
     underOverhaul: number;
     /**
      * Tanks whose overhaul is finished: at least one non-deleted TankProject with
-     * status COMPLETED. Tank.assetStatus has no COMPLETED member — it flips back to
-     * OPERATIONAL once no active project remains (see recalculateTankAssetStatus) —
-     * so project status is the authoritative source for "overhaul done".
+     * status COMPLETED. Tank.category has no COMPLETED member, so project status is the authoritative source for "overhaul done".
      */
     completed: number;
     /** The `underOverhaul` count split per site; its values sum to `underOverhaul`. */
@@ -62,7 +61,7 @@ export interface TankProgressItem {
   startDate: Date | null;
   estimatedFinishDate: Date | null;
   createdAt: Date;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   contractorCompany: { id: string; name: string } | null;
   inspectionCompany: { id: string; name: string } | null;
   processes: TankProgressProcess[];
@@ -105,7 +104,7 @@ export interface DailyActivityItem {
   reportDate: Date;
   createdAt: Date;
   attachmentCount: number;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   tankProcess: { id: string; name: string } | null;
   inspector: { id: string; name: string } | null;
 }
@@ -133,7 +132,7 @@ export interface DashboardInspectionRequestItem {
   requestDate: Date;
   createdAt: Date;
   executionParty: string | null;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   tankProcess: { id: string; name: string } | null;
   items: DashboardInspectionRequestObject[];
 }

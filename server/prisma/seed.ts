@@ -14,7 +14,7 @@ import {
   ChecklistStatusEnum,
   TankLocationEnum,
   TankServiceEnum,
-  TankAssetStatusEnum,
+  TankCategoryEnum,
   TankProjectTypeEnum,
   TankProjectStatusEnum,
   InspectionRequestTypeEnum,
@@ -605,40 +605,40 @@ async function main() {
   const tanksToSeed = [
     {
       tankNo: "TK-170",
-      tankName: "Tangki Timbun TK-170",
       location: TankLocationEnum.SUNGAI_GERONG,
       capacityM3: 13000,
       service: TankServiceEnum.AVTUR,
       diameterMm: 36631,
       heightMm: 12778,
       shellCourseCount: 6,
-      hasSteamCoil: true,
-      assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL,
+      category: TankCategoryEnum.OVERHAUL,
+      qcInspector: "QC Inspector Demo",
+      contractorName: "PT Jasa Karya Teknik",
     },
     {
       tankNo: "TK-101",
-      tankName: "Tangki Timbun TK-101",
       location: TankLocationEnum.PLADJU,
       capacityM3: 5000,
       service: TankServiceEnum.SOLAR,
       diameterMm: 24000,
       heightMm: 11000,
       shellCourseCount: 5,
-      hasSteamCoil: false,
-      assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL,
+      category: TankCategoryEnum.OVERHAUL,
+      qcInspector: "QC Inspector Demo",
+      contractorName: "PT Jasa Karya Teknik",
     },
     // A10: existing operational tank — only routine monitoring, NO project / workflow.
     {
       tankNo: "A10",
-      tankName: "Tangki Timbun A10",
       location: TankLocationEnum.PLADJU,
       capacityM3: 8000,
       service: TankServiceEnum.PERTALITE,
       diameterMm: 28000,
       heightMm: 12000,
       shellCourseCount: 5,
-      hasSteamCoil: false,
-      assetStatus: TankAssetStatusEnum.OPERATIONAL,
+      category: TankCategoryEnum.NON_OVERHAUL,
+      qcInspector: "QC Inspector Demo",
+      contractorName: "PT Jasa Karya Teknik",
     },
   ];
 
@@ -647,7 +647,7 @@ async function main() {
     const existingTank = await prisma.tank.findFirst({ where: { tankNo: tankData.tankNo } });
     if (!existingTank) {
       await prisma.tank.create({ data: { ...tankData, createdBy: inspectorUser?.id } });
-      console.log(`  ✅ Tank created: ${tankData.tankNo} (${tankData.assetStatus})`);
+      console.log(`  ✅ Tank created: ${tankData.tankNo} (${tankData.category})`);
     } else {
       await prisma.tank.update({
         where: { id: existingTank.id },
@@ -655,7 +655,9 @@ async function main() {
           location: tankData.location,
           capacityM3: tankData.capacityM3,
           service: tankData.service,
-          assetStatus: tankData.assetStatus,
+          category: tankData.category,
+          qcInspector: tankData.qcInspector,
+          contractorName: tankData.contractorName,
           deletedAt: null,
         },
       });
@@ -730,11 +732,8 @@ async function main() {
       console.log(`  ✅ Project created: ${proj.projectNo}`);
     }
 
-    const applicableTemplates = activeTemplates.filter((t) => {
-      if (!t.applicabilityRule) return true;
-      if (t.applicabilityRule === "STEAM_COIL") return projectTank.hasSteamCoil;
-      return true;
-    });
+    // Rule-bound templates (e.g. STEAM_COIL) are opt-in, matching ProcessGenerationService.
+    const applicableTemplates = activeTemplates.filter((t) => !t.applicabilityRule);
 
     for (const template of applicableTemplates) {
       const existing = await prisma.tankProcess.findUnique({

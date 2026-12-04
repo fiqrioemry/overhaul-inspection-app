@@ -24,7 +24,7 @@ const baseInclude = {
         select: {
           id: true,
           projectNo: true,
-          tank: { select: { id: true, tankNo: true, tankName: true } },
+          tank: { select: { id: true, tankNo: true } },
         },
       },
     },

@@ -23,7 +23,7 @@ import {
   ProcessStatusEnum,
   ProcessType,
   RoleEnum,
-  TankAssetStatusEnum,
+  TankCategoryEnum,
   TankProjectStatusEnum,
 } from "generated/prisma";
 import { TankProcessService } from "@/modules/tank-processes/tank-process.service";
@@ -71,7 +71,11 @@ function projectStatus(id: string) {
   return pgsql.tankProject.findUniqueOrThrow({ where: { id }, select: { status: true, actualFinishDate: true, startDate: true } });
 }
 
-/** Runs the shipped backfill migration verbatim, the way `prisma migrate deploy` does. */
+/**
+ * Runs the project-status statements of the shipped backfill migration verbatim. Its
+ * `UPDATE "tanks"` statements are skipped: they write tanks.asset_status, which the later
+ * 20261201000000_simplify_tank_fields migration drops.
+ */
 async function runBackfillMigration() {
   const sql = readFileSync(MIGRATION_SQL_PATH, "utf8");
   // Strip comments, then split on statement terminators — the file holds plain UPDATEs.
@@ -81,7 +85,7 @@ async function runBackfillMigration() {
     .join("\n")
     .split(";")
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter((s) => s && !s.startsWith('UPDATE "tanks"'));
   for (const statement of statements) {
     await pgsql.$executeRawUnsafe(statement);
   }
@@ -330,24 +334,15 @@ describe("reconciliation through every process-status mutation path", () => {
     expect((await projectStatus(project.id)).status).toBe(TankProjectStatusEnum.COMPLETED);
   });
 
-  test("the tank's asset status follows the project it derives from", async () => {
-    const tank = await pgsql.tank.create({ data: { tankNo: `TEST-TANK-RECON-ASSET-${crypto.randomUUID()}`, assetStatus: TankAssetStatusEnum.UNDER_OVERHAUL } });
+  test("project reconciliation leaves the manually managed tank category unchanged", async () => {
+    const tank = await pgsql.tank.create({ data: { tankNo: `TEST-TANK-RECON-CATEGORY-${crypto.randomUUID()}`, category: TankCategoryEnum.OVERHAUL } });
     const project = await createProject(TankProjectStatusEnum.IN_PROGRESS, tank.id);
     const process = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, 1);
 
     await TankProcessService.completeDirect(process.id, actorUserId);
 
     expect((await projectStatus(project.id)).status).toBe(TankProjectStatusEnum.COMPLETED);
-    expect((await pgsql.tank.findUniqueOrThrow({ where: { id: tank.id } })).assetStatus).toBe(TankAssetStatusEnum.OPERATIONAL);
-
-    // Reopening puts the tank back under overhaul.
-    await TankProcessService.correctStatusManually(
-      tank.id,
-      process.id,
-      { targetStatus: ProcessStatusEnum.IN_PROGRESS, expectedCurrentStatus: ProcessStatusEnum.COMPLETED },
-      actorUserId,
-    );
-    expect((await pgsql.tank.findUniqueOrThrow({ where: { id: tank.id } })).assetStatus).toBe(TankAssetStatusEnum.UNDER_OVERHAUL);
+    expect((await pgsql.tank.findUniqueOrThrow({ where: { id: tank.id } })).category).toBe(TankCategoryEnum.OVERHAUL);
 
     await pgsql.tank.delete({ where: { id: tank.id } });
   });

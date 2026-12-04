@@ -26,7 +26,6 @@ const attachmentSelect = {
 const tankSelect = {
   id: true,
   tankNo: true,
-  tankName: true,
   location: true,
 } as const;
 
@@ -143,7 +142,6 @@ export class InspectionRequestRepository {
         OR: [
           { requestNo: { contains: search, mode: "insensitive" } },
           { tank: { tankNo: { contains: search, mode: "insensitive" } } },
-          { tank: { tankName: { contains: search, mode: "insensitive" } } },
         ],
       }),
     };
@@ -155,7 +153,7 @@ export class InspectionRequestRepository {
         take: limit,
         orderBy: { createdAt: "desc" },
         include: {
-          tank: { select: { id: true, tankNo: true, tankName: true } },
+          tank: { select: { id: true, tankNo: true } },
           project: { select: { id: true, projectNo: true, type: true, status: true } },
           tankProcess: { select: { id: true, name: true } },
           requestedByUser: { select: { id: true, name: true } },
@@ -213,7 +211,7 @@ export class InspectionRequestRepository {
   static async findTankOptions() {
     return pgsql.tank.findMany({
       where: { deletedAt: null },
-      select: { id: true, tankNo: true, tankName: true },
+      select: { id: true, tankNo: true },
       orderBy: { tankNo: "asc" },
     });
   }

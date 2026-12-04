@@ -1,13 +1,12 @@
 import { Prisma, ProcessStatusEnum, ChecklistStatusEnum } from "generated/prisma";
 
 /**
- * Resolve whether a process template applies to a given tank.
- * Currently the only rule is STEAM_COIL (optional steam-coil hydrotest).
+ * Whether a template belongs to the default generated set. A template with an
+ * applicabilityRule (currently only STEAM_COIL) depends on tank equipment that the
+ * system does not record, so it is opt-in: select it explicitly or use "Add Process".
  */
-function isApplicable(applicabilityRule: string | null, hasSteamCoil: boolean): boolean {
-  if (!applicabilityRule) return true;
-  if (applicabilityRule === "STEAM_COIL") return hasSteamCoil;
-  return true;
+function isDefaultTemplate(applicabilityRule: string | null): boolean {
+  return !applicabilityRule;
 }
 
 export class ProcessGenerationService {
@@ -15,7 +14,7 @@ export class ProcessGenerationService {
    * Generate TankProcess rows (and their default checklist results) for a project.
    * Idempotent: templates already present on the project are skipped.
    *
-   * - templateIds omitted/empty → generate the full applicable set (steam-coil rule applied).
+   * - templateIds omitted/empty → generate every template without an applicabilityRule.
    * - templateIds provided      → generate exactly the selected active templates (explicit
    *   operator choice; applicability rule is not auto-filtered).
    *
@@ -25,7 +24,6 @@ export class ProcessGenerationService {
   static async generateProcessesForProject(
     tx: Prisma.TransactionClient,
     projectId: string,
-    hasSteamCoil: boolean,
     templateIds?: string[],
   ): Promise<number> {
     const templates = await tx.processTemplate.findMany({
@@ -37,7 +35,7 @@ export class ProcessGenerationService {
     const selectedIds = templateIds && templateIds.length > 0 ? new Set(templateIds) : null;
     const targetTemplates = selectedIds
       ? templates.filter((t) => selectedIds.has(t.id))
-      : templates.filter((t) => isApplicable(t.applicabilityRule, hasSteamCoil));
+      : templates.filter((t) => isDefaultTemplate(t.applicabilityRule));
 
     const existing = await tx.tankProcess.findMany({
       where: { projectId },

@@ -28,11 +28,6 @@ function num(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function bool(value: unknown): boolean | undefined {
-  if (value === undefined || value === null || value === "") return undefined;
-  return value === "true" || value === true;
-}
-
 function str(value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   return String(value);
@@ -49,16 +44,15 @@ export class TankController {
 
       const data = createTankRequest.parse({
         tankNo: body["tankNo"],
-        tankName: str(body["tankName"]),
         location: str(body["location"]),
         capacityM3: num(body["capacityM3"]),
         service: str(body["service"]),
         diameterMm: num(body["diameterMm"]),
         heightMm: num(body["heightMm"]),
         shellCourseCount: num(body["shellCourseCount"]),
-        bottomPlateDimension: str(body["bottomPlateDimension"]),
-        hasSteamCoil: bool(body["hasSteamCoil"]) ?? false,
-        assetStatus: str(body["assetStatus"]),
+        category: str(body["category"]),
+        qcInspector: str(body["qcInspector"]),
+        contractorName: str(body["contractorName"]),
         shellCourses: parseJsonField<unknown[]>(body["shellCourses"], []),
         newFileCaptions: parseJsonField<string[]>(body["newFileCaptions"], []),
       });

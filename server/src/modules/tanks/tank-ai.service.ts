@@ -19,15 +19,14 @@ export interface TankShellCourseExtract {
 
 export interface TankExtractResult {
   tankNo: string | null;
-  tankName: string | null;
   location: TankLocationEnum | null;
   capacityM3: number | null;
   service: TankServiceEnum | null;
   diameterMm: number | null;
   heightMm: number | null;
   shellCourseCount: number | null;
-  bottomPlateDimension: string | null;
-  hasSteamCoil: boolean | null;
+  qcInspector: string | null;
+  contractorName: string | null;
   startDate: string | null;
   estimatedFinishDate: string | null;
   shellCourses: TankShellCourseExtract[];
@@ -43,15 +42,14 @@ function buildSystemPrompt(): string {
     "",
     "FIELD YANG DIEKSTRAK:",
     "- tankNo: nomor tangki (contoh: \"TK-170\"). Wajib dicari.",
-    "- tankName: nama/deskripsi tangki, null jika tidak ada.",
     `- location: lokasi depot. HANYA boleh salah satu dari [${TANK_LOCATION_VALUES.join(", ")}], atau null jika tidak jelas.`,
     "- capacityM3: kapasitas tangki dalam meter kubik (angka saja, tanpa satuan).",
     "- diameterMm: diameter tangki dalam milimeter (konversi dari meter jika perlu).",
     "- heightMm: tinggi tangki dalam milimeter (konversi dari meter jika perlu).",
     `- service: produk/service yang disimpan. HANYA boleh salah satu dari [${TANK_SERVICE_VALUES.join(", ")}], atau null jika tidak jelas. Petakan istilah umum ke enum (mis. \"Solar/Diesel\" -> SOLAR, \"Avtur/Jet A-1\" -> AVTUR).`,
     "- shellCourseCount: jumlah shell course/ring plate dinding tangki (angka).",
-    "- bottomPlateDimension: dimensi pelat dasar, null jika tidak ada.",
-    "- hasSteamCoil: true jika dokumen menyebut adanya steam coil, false jika dinyatakan tidak ada, null jika tidak disebut.",
+    "- qcInspector: nama QC Inspector yang tercantum di dokumen, null jika tidak ada.",
+    "- contractorName: nama perusahaan kontraktor pelaksana, null jika tidak ada.",
     "- startDate: tanggal mulai pekerjaan format YYYY-MM-DD, null jika tidak ada.",
     "- estimatedFinishDate: estimasi tanggal selesai format YYYY-MM-DD, null jika tidak ada.",
     "- shellCourses: array detail shell course jika tersedia, masing-masing { courseNo (number, mulai 1), thicknessMm (number, opsional), plateDimension (string, opsional), remarks (string, opsional) }. Kosongkan array jika tidak ada.",
@@ -64,15 +62,14 @@ function buildSystemPrompt(): string {
     "FORMAT RESPONS (JSON valid, tanpa teks tambahan):",
     "{",
     '  "tankNo": "TK-170",',
-    '  "tankName": null,',
     '  "location": "SUNGAI_GERONG",',
     '  "capacityM3": 5000,',
     '  "diameterMm": 18000,',
     '  "heightMm": 12000,',
     '  "service": "SOLAR",',
     '  "shellCourseCount": 6,',
-    '  "bottomPlateDimension": null,',
-    '  "hasSteamCoil": false,',
+    '  "qcInspector": null,',
+    '  "contractorName": null,',
     '  "startDate": null,',
     '  "estimatedFinishDate": null,',
     '  "shellCourses": [{ "courseNo": 1, "thicknessMm": 12 }],',
@@ -179,15 +176,14 @@ export class TankAIService {
 
     return {
       tankNo: coerceString(parsed.tankNo),
-      tankName: coerceString(parsed.tankName),
       location: coerceEnum(parsed.location, TANK_LOCATION_VALUES as TankLocationEnum[]),
       capacityM3: coerceNumber(parsed.capacityM3),
       service: coerceEnum(parsed.service, TANK_SERVICE_VALUES as TankServiceEnum[]),
       diameterMm: coerceNumber(parsed.diameterMm),
       heightMm: coerceNumber(parsed.heightMm),
       shellCourseCount: coerceNumber(parsed.shellCourseCount),
-      bottomPlateDimension: coerceString(parsed.bottomPlateDimension),
-      hasSteamCoil: typeof parsed.hasSteamCoil === "boolean" ? parsed.hasSteamCoil : null,
+      qcInspector: coerceString(parsed.qcInspector),
+      contractorName: coerceString(parsed.contractorName),
       startDate: coerceString(parsed.startDate),
       estimatedFinishDate: coerceString(parsed.estimatedFinishDate),
       shellCourses,

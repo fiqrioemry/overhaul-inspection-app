@@ -12,7 +12,7 @@ export class TankProcessRepository {
             projectNo: true,
             type: true,
             status: true,
-            tank: { select: { id: true, tankNo: true, tankName: true, hasSteamCoil: true } },
+            tank: { select: { id: true, tankNo: true } },
           },
         },
         processTemplate: true,

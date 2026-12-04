@@ -10,7 +10,7 @@ export class FindingRepository {
     return pgsql.finding.findFirst({
       where: { id, deletedAt: null },
       include: {
-        tank: { select: { id: true, tankNo: true, tankName: true } },
+        tank: { select: { id: true, tankNo: true } },
         project: { select: { id: true, projectNo: true, type: true, status: true } },
         tankProcess: { select: { id: true, name: true, type: true, status: true } },
         criteria: { select: { id: true, code: true, name: true } },
