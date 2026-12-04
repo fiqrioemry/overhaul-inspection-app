@@ -207,7 +207,7 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
 
   const tankSelectOptions = [
     { label: "General — no tank", value: NO_TANK_VALUE },
-    ...tankOptions.map((t) => ({ label: t.tankName ? `${t.tankNo} — ${t.tankName}` : t.tankNo, value: t.id })),
+    ...tankOptions.map((t) => ({ label: t.tankNo, value: t.id })),
   ];
   const processSelectOptions = [
     { label: "No specific process", value: NO_PROCESS_VALUE },

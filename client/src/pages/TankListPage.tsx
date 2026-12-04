@@ -14,19 +14,19 @@ import Pagination from "@/components/common/Pagination";
 import PermissionGate from "@/components/common/PermissionGate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTanks, useDeleteTank } from "@/features/tanks/tanks.query";
-import type { TankSummary } from "@/features/tanks/tanks.api";
+import type { TankCategory, TankSummary } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
 import { useDebounce } from "@/hooks/useDebounce";
-import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL, TANK_ASSET_STATUS_OPTIONS } from "@/schemas/tanks.schema";
+import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
 
-const ALL_STATUS = "ALL";
+const ALL_CATEGORY = "ALL";
 
 export default function TankListPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [assetStatus, setAssetStatus] = useState<string>(ALL_STATUS);
+  const [category, setCategory] = useState<TankCategory | typeof ALL_CATEGORY>(ALL_CATEGORY);
   const [deleteTarget, setDeleteTarget] = useState<TankSummary | undefined>();
 
   const debouncedSearch = useDebounce(search, 400);
@@ -34,7 +34,7 @@ export default function TankListPage() {
     page,
     limit: 15,
     search: debouncedSearch,
-    assetStatus: assetStatus === ALL_STATUS ? undefined : assetStatus,
+    category: category === ALL_CATEGORY ? undefined : category,
   });
   const deleteMutation = useDeleteTank();
 
@@ -47,7 +47,7 @@ export default function TankListPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tanks"
-        description="Tank overhaul progress and inspection workflow"
+        description="Registered tank assets"
         action={
           <PermissionGate permission={PERMISSIONS.TANK_CREATE}>
             <Button onClick={() => navigate(ROUTES.TANK_CREATE)}>
@@ -59,7 +59,7 @@ export default function TankListPage() {
 
       <div className="flex items-center gap-3">
         <Input
-          placeholder="Search tanks..."
+          placeholder="Search tank no..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -68,18 +68,18 @@ export default function TankListPage() {
           className="max-w-xs"
         />
         <Select
-          value={assetStatus}
+          value={category}
           onValueChange={(v) => {
-            setAssetStatus(v);
+            setCategory(v as TankCategory | typeof ALL_CATEGORY);
             setPage(1);
           }}
         >
           <SelectTrigger className="w-52">
-            <SelectValue placeholder="All asset status" />
+            <SelectValue placeholder="All categories" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_STATUS}>All asset status</SelectItem>
-            {TANK_ASSET_STATUS_OPTIONS.map((opt) => (
+            <SelectItem value={ALL_CATEGORY}>All categories</SelectItem>
+            {TANK_CATEGORY_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
                 {opt.label}
               </SelectItem>
@@ -96,16 +96,14 @@ export default function TankListPage() {
           {!data?.items?.length ? (
             <EmptyState title="No tanks found" description="Create a tank to start the inspection workflow." icon={Container} />
           ) : (
-            <div className="rounded-lg border overflow-hidden">
+            <div className="rounded-lg border overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/40">
                   <tr>
                     <th className="px-4 py-3 text-left font-medium">Tank No.</th>
-                    <th className="px-4 py-3 text-left font-medium">Name</th>
                     <th className="px-4 py-3 text-left font-medium">Location</th>
                     <th className="px-4 py-3 text-left font-medium">Service</th>
-                    <th className="px-4 py-3 text-left font-medium">Active Project</th>
-                    <th className="px-4 py-3 text-left font-medium">Asset Status</th>
+                    <th className="px-4 py-3 text-left font-medium">Category</th>
                     <th className="px-4 py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -115,18 +113,10 @@ export default function TankListPage() {
                     return (
                       <tr key={tank.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => navigate(detailPath)}>
                         <td className="px-4 py-3 font-mono font-medium">{tank.tankNo}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{tank.tankName ?? "—"}</td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{tank.location ? TANK_LOCATION_LABEL[tank.location] : "—"}</td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{tank.service ? TANK_SERVICE_LABEL[tank.service] : "—"}</td>
-                        <td className="px-4 py-3 text-xs">
-                          {tank.activeProject ? (
-                            <span className="font-mono text-foreground">{tank.activeProject.projectNo}</span>
-                          ) : (
-                            <span className="text-muted-foreground">No active project</span>
-                          )}
-                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{tank.location ? TANK_LOCATION_LABEL[tank.location] : "—"}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{tank.service ? TANK_SERVICE_LABEL[tank.service] : "—"}</td>
                         <td className="px-4 py-3">
-                          <StatusBadge status={tank.assetStatus} />
+                          <StatusBadge status={tank.category} />
                         </td>
                         <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">

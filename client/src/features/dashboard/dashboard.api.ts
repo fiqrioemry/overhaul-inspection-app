@@ -6,7 +6,7 @@ export interface DashboardSummary {
   tanks: {
     total: number;
     operational: number;
-    /** Tanks currently in overhaul (assetStatus = UNDER_OVERHAUL). */
+    /** Tanks currently in overhaul (category = OVERHAUL). */
     underOverhaul: number;
     /** Tanks whose overhaul is finished: at least one non-deleted COMPLETED project. */
     completed: number;
@@ -44,7 +44,7 @@ export interface TankProgressRow {
   estimatedFinishDate: string | null;
   createdAt: string;
   progress: number;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   contractorCompany: { id: string; name: string } | null;
   inspectionCompany: { id: string; name: string } | null;
   processes: Array<{
@@ -87,7 +87,7 @@ export interface DailyActivityItem {
   reportDate: string;
   createdAt: string;
   attachmentCount: number;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   tankProcess: { id: string; name: string } | null;
   inspector: { id: string; name: string } | null;
 }
@@ -115,7 +115,7 @@ export interface DashboardInspectionRequestItem {
   requestDate: string;
   createdAt: string;
   executionParty: string | null;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   tankProcess: { id: string; name: string } | null;
   items: DashboardInspectionRequestObject[];
 }

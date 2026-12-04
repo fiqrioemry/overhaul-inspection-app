@@ -36,7 +36,7 @@ export interface FindingSummary {
 }
 
 export interface FindingDetail extends Omit<FindingSummary, "tank" | "tankProcess"> {
-  tank: { id: string; tankNo: string; tankName: string | null };
+  tank: { id: string; tankNo: string };
   tankProcess: { id: string; name: string; type: string; status: string };
   closedByUser: { id: string; name: string } | null;
   attachments: FindingAttachment[];

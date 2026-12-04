@@ -86,7 +86,6 @@ export interface InspectionRequestSummary {
 interface TankRef {
   id: string;
   tankNo: string;
-  tankName: string | null;
   location?: string | null;
   inspectionCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
   contractorCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
@@ -127,7 +126,7 @@ export interface InspectionRequestListRow {
   tankProcessId: string | null;
   createdAt: string;
   updatedAt: string;
-  tank: { id: string; tankNo: string; tankName: string | null } | null;
+  tank: { id: string; tankNo: string } | null;
   tankProcess: { id: string; name: string } | null;
   requestedByUser: { id: string; name: string } | null;
   summary: InspectionRequestSummary;
@@ -260,7 +259,6 @@ export interface UpdateInspectionRequestPayload {
 export interface TankOption {
   id: string;
   tankNo: string;
-  tankName: string | null;
 }
 
 export interface TankProcessOption {

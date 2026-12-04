@@ -17,7 +17,6 @@ export interface AIGeneratePayload {
 export interface TankOption {
   id: string;
   tankNo: string;
-  tankName: string | null;
 }
 
 export interface TankProcessOption {
@@ -70,7 +69,6 @@ export interface DailyReportSummary {
   tank: {
     id: string;
     tankNo: string;
-    tankName: string | null;
     location: string | null;
   } | null;
   project: {

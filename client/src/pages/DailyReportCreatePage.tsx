@@ -95,7 +95,7 @@ export default function DailyReportCreatePage() {
   const { data: tankOptions = [] } = useTankOptions();
   const { data: tankProcessOptions = [] } = useTankProcessOptions(effectiveTankId ?? "");
 
-  const tankSelectOptions = [{ label: "General — no tank", value: NO_TANK_VALUE }, ...tankOptions.map((t) => ({ label: t.tankName ? `${t.tankNo} — ${t.tankName}` : t.tankNo, value: t.id }))];
+  const tankSelectOptions = [{ label: "General — no tank", value: NO_TANK_VALUE }, ...tankOptions.map((t) => ({ label: t.tankNo, value: t.id }))];
   const processSelectOptions = [{ label: "No specific process", value: NO_PROCESS_VALUE }, ...tankProcessOptions.map((p) => ({ label: p.name, value: p.id }))];
   const effectiveProcessName = selectable ? tankProcessOptions.find((p) => p.id === selectedProcessValue)?.name : undefined;
 

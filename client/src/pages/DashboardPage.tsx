@@ -220,7 +220,6 @@ export default function DashboardPage() {
                           <td className="px-4 py-3">
                             <div>
                               <span className="font-mono font-semibold text-xs">{row.tank?.tankNo ?? "—"}</span>
-                              {row.tank?.tankName && <p className="text-muted-foreground text-xs leading-none mt-0.5">{row.tank.tankName}</p>}
                               {row.contractorCompany && <p className="text-muted-foreground text-xs leading-none mt-0.5 hidden sm:block">{row.contractorCompany.name}</p>}
                             </div>
                           </td>

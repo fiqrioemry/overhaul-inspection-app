@@ -30,7 +30,7 @@ export interface TankProcessSummary {
 }
 
 export interface TankProcessDetail extends TankProcessSummary {
-  tank: { id: string; tankNo: string; tankName: string | null };
+  tank: { id: string; tankNo: string };
 }
 
 export interface EligibilityReason {

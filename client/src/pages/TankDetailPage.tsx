@@ -80,20 +80,17 @@ export default function TankDetailPage() {
 
   const editPath = ROUTES.TANK_EDIT.replace(":tankId", tankId!);
 
-  const isUnderOverhaul = tank.assetStatus === "UNDER_OVERHAUL";
-  // The tab follows the processes, not the tank's asset status: a project that completes flips
-  // the tank back to OPERATIONAL, and hiding the tab then would remove the only way to reopen a
-  // process that was completed by mistake.
+  // The tab follows the projects and processes, not the manually set tank category: hiding it
+  // after a project completes would remove the only way to reopen a process completed by mistake.
   const hasProcesses = tank.projects.some((p) => p.processes.length > 0);
-  const isDecommissioned = tank.assetStatus === "DECOMMISSIONED";
-  const hasActiveProject = Boolean(tank.activeProject) || tank.assetStatus === "UNDER_OVERHAUL";
-  const canCreateProject = !isDecommissioned && !hasActiveProject;
-  const createBlockedReason = isDecommissioned ? "Decommissioned tanks cannot start new projects." : hasActiveProject ? "This tank already has an active project. Complete or cancel it before creating a new overhaul project." : "";
+  const hasActiveProject = Boolean(tank.activeProject);
+  const showProcessesTab = hasActiveProject || hasProcesses;
+  const createBlockedReason = hasActiveProject ? "This tank already has an active project. Complete or cancel it before creating a new overhaul project." : "";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${tank.tankNo}${tank.tankName ? ` — ${tank.tankName}` : ""}`}
+        title={tank.tankNo}
         description="Tank overview and process workflow"
         action={
           <div className="flex items-center gap-2">
@@ -106,7 +103,7 @@ export default function TankDetailPage() {
               </Button>
             </PermissionGate>
             <PermissionGate permission={PERMISSIONS.TANK_PROJECT_CREATE}>
-              <Button onClick={() => setProjectDialogOpen(true)} disabled={!canCreateProject} title={createBlockedReason || undefined}>
+              <Button onClick={() => setProjectDialogOpen(true)} disabled={hasActiveProject} title={createBlockedReason || undefined}>
                 <Plus /> Start Overhaul Project
               </Button>
             </PermissionGate>
@@ -118,13 +115,13 @@ export default function TankDetailPage() {
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="projects">Projects</TabsTrigger>
-          {(isUnderOverhaul || hasProcesses) && <TabsTrigger value="processes">Processes</TabsTrigger>}
+          {showProcessesTab && <TabsTrigger value="processes">Processes</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
           <div className="rounded-lg border p-4 space-y-3">
             <div className="flex items-center gap-2 mb-2">
-              <StatusBadge status={tank.assetStatus} />
+              <StatusBadge status={tank.category} />
               {tank.activeProject && (
                 <span className="text-xs text-muted-foreground">
                   Active project: <span className="font-mono">{tank.activeProject.projectNo}</span>
@@ -132,14 +129,14 @@ export default function TankDetailPage() {
               )}
             </div>
             <InfoRow label="Tank No." value={tank.tankNo} />
-            <InfoRow label="Tank Name" value={tank.tankName} />
             <InfoRow label="Location" value={tank.location ? TANK_LOCATION_LABEL[tank.location] : null} />
             <InfoRow label="Capacity (m³)" value={tank.capacityM3?.toLocaleString()} />
             <InfoRow label="Service / Product" value={tank.service ? TANK_SERVICE_LABEL[tank.service] : null} />
+            <InfoRow label="QC Inspector" value={tank.qcInspector} />
+            <InfoRow label="Contractor Name" value={tank.contractorName} />
             <InfoRow label="Diameter (mm)" value={tank.diameterMm?.toLocaleString()} />
             <InfoRow label="Height (mm)" value={tank.heightMm?.toLocaleString()} />
             <InfoRow label="Shell Courses" value={tank.shellCourseCount} />
-            <InfoRow label="Steam Coil" value={tank.hasSteamCoil ? "Yes" : "No"} />
             <InfoRow label="Overhaul Projects" value={tank._count.projects} />
           </div>
 
@@ -216,7 +213,7 @@ export default function TankDetailPage() {
           )}
         </TabsContent>
 
-        {(isUnderOverhaul || hasProcesses) && (
+        {showProcessesTab && (
           <TabsContent value="processes" className="mt-4">
             {/* projectId stays the *active* project only: "Add Process" is rejected by the
                 server for a completed one, so the button correctly disappears with it. */}
