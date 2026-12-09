@@ -34,13 +34,6 @@ export type TankService =
 
 export type TankCategory = "OVERHAUL" | "NON_OVERHAUL";
 
-export interface TankActiveProject {
-  id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-}
-
 export interface TankSummary {
   id: string;
   tankNo: string;
@@ -54,29 +47,13 @@ export interface TankSummary {
   qcInspector: string | null;
   contractorName: string | null;
   createdAt: string;
-  activeProject: TankActiveProject | null;
-  _count: { projects: number; findings: number };
-}
-
-export interface TankProjectSummary {
-  id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-  startDate: string | null;
-  estimatedFinishDate: string | null;
-  actualFinishDate: string | null;
-  contractorCompany: { id: string; name: string } | null;
-  inspectionCompany: { id: string; name: string } | null;
-  processes: Array<{ id: string; status: string }>;
-  _count: { findings: number };
+  _count: { processes: number; findings: number };
 }
 
 export interface TankDetail extends TankSummary {
   shellCourses: ShellCourse[];
   attachments: TankAttachment[];
-  projects: TankProjectSummary[];
-  _count: { projects: number; findings: number; dailyReports: number };
+  _count: { processes: number; findings: number; dailyReports: number };
 }
 
 export interface TankExtractResult {
@@ -193,4 +170,27 @@ export async function updateTank(id: string, data: UpdateTankPayload): Promise<T
 export async function deleteTank(id: string): Promise<ResponseOK> {
   const res = await api.delete<ResponseOK>(`/tanks/${id}`);
   return res.data;
+}
+
+export interface AvailableProcessTemplate {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  sequenceOrder: number;
+  isOptional: boolean;
+  applicabilityRule: string | null;
+}
+
+// Active process templates the tank does not have yet — backs the "Add Process" action.
+export async function getAvailableProcessTemplates(tankId: string): Promise<AvailableProcessTemplate[]> {
+  const res = await api.get<ResponseSuccess<AvailableProcessTemplate[]>>(`/tanks/${tankId}/processes/available-templates`);
+  return res.data.data!;
+}
+
+// Idempotent. Without processTemplateIds the server generates the default workflow; with it, exactly
+// those templates (one at a time for "Add Process").
+export async function generateTankProcesses(tankId: string, processTemplateIds?: string[]): Promise<{ generated: number }> {
+  const res = await api.post<ResponseSuccess<{ generated: number }>>(`/tanks/${tankId}/processes/generate`, { processTemplateIds });
+  return res.data.data!;
 }

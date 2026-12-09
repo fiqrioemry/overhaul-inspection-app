@@ -8,7 +8,7 @@ export interface DashboardSummary {
     operational: number;
     /** Tanks currently in overhaul (category = OVERHAUL). */
     underOverhaul: number;
-    /** Tanks whose overhaul is finished: at least one non-deleted COMPLETED project. */
+    /** Overhaul tanks whose processes are all COMPLETED (at least one process). */
     completed: number;
     /**
      * `underOverhaul` split per site — the values sum back to it. `unassigned` holds tanks
@@ -33,20 +33,17 @@ export interface DashboardSummary {
   };
 }
 
-// A row is a TankProject the tank is currently engaged in, or has just finished; the physical
-// tank is nested under `tank`. `id` is the project id — navigate to tank detail with `tank.id`.
+// A row is one overhaul tank. `id` is the tank id — navigate to tank detail with it.
 export interface TankProgressRow {
   id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-  startDate: string | null;
-  estimatedFinishDate: string | null;
+  tankNo: string;
+  location: string | null;
+  service: string | null;
+  category: string;
+  qcInspector: string | null;
+  contractorName: string | null;
   createdAt: string;
   progress: number;
-  tank: { id: string; tankNo: string } | null;
-  contractorCompany: { id: string; name: string } | null;
-  inspectionCompany: { id: string; name: string } | null;
   processes: Array<{
     id: string;
     name: string;
@@ -55,7 +52,7 @@ export interface TankProgressRow {
     status: string;
   }>;
   _count: { findings: number };
-  /** True when the project has at least one process and every one of them is COMPLETED. */
+  /** True when the tank has at least one process and every one of them is COMPLETED. */
   allProcessesCompleted: boolean;
   /**
    * The process this row should name, resolved by the server: the current in-progress process

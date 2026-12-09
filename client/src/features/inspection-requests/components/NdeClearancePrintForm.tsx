@@ -51,11 +51,9 @@ export default function NdeClearancePrintForm({ req }: Props) {
   const checklistValues: InspectionRequestFormChecklistValue[] = Array.isArray(req.formData?.checklist) ? req.formData.checklist : [];
 
   const title = template?.title || DEFAULT_TITLE;
-  const contractor = req.contractorCompany?.name || "PT. ________________";
-  // Contractor PT for the "Requested By" signature block: TankProject →
-  // contractorCompany relation; req.contractorCompany is the server-resolved
-  // fallback (tank's most recent project) for requests without a project link.
-  const contractorCompanyName = req.project?.contractorCompany?.name || req.contractorCompany?.name || "";
+  const contractor = req.contractorName || "PT. ________________";
+  // Contractor PT for the "Requested By" signature block: the tank's contractor name.
+  const contractorCompanyName = req.contractorName || "";
   // Same logo resolution as LegacyInspectionRequestPrintForm.
   const inspectionLogo = req.inspectionLogoUrl ?? req.approvedByUser?.company?.logoFile?.url ?? null;
   const dateOfRequest = format(new Date(req.requestDate), "dd MMMM yyyy");

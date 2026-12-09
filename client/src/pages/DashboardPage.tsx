@@ -5,9 +5,11 @@ import { Container, AlertTriangle, CheckCircle, MapPin, Activity, TrendingUp, Fl
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PageHeader from "@/components/common/PageHeader";
 import LoadingState from "@/components/common/LoadingState";
-import StatusBadge from "@/components/common/StatusBadge";
+import ProcessStatusBadge from "@/components/common/ProcessStatusBadge";
 import { useDashboardSummary, useTankProgress, useDashboardFindings, useDashboardDailyActivities, useDashboardInspectionRequests } from "@/features/dashboard/dashboard.query";
-import type { DashboardInspectionRequestObject } from "@/features/dashboard/dashboard.api";
+import type { DashboardInspectionRequestObject, TankProgressRow } from "@/features/dashboard/dashboard.api";
+import type { ProcessStatus } from "@/features/tank-processes/tank-processes.api";
+import { PROCESS_STATUS_LABEL } from "@/constants/process.constant";
 import { ROUTES } from "@/constants/route.constant";
 import { TANK_LOCATION_LABEL } from "@/schemas/tanks.schema";
 import { formatDistanceToNow } from "date-fns";
@@ -27,13 +29,13 @@ const FINDING_STATUS_CONFIG: Record<string, { label: string; color: string }> = 
   CLOSED: { label: "Closed", color: "bg-green-100 text-green-700" },
 };
 
-const PROJECT_STATUS_LABELS: Record<string, string> = {
-  PLANNED: "Planned",
-  IN_PROGRESS: "In Progress",
-  ON_HOLD: "On Hold",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-};
+// Overall status of a tank's workflow, derived from its processes: all completed -> COMPLETED,
+// any started work -> IN_PROGRESS, otherwise NOT_STARTED.
+function tankWorkflowStatus(row: TankProgressRow): ProcessStatus {
+  if (row.allProcessesCompleted) return "COMPLETED";
+  const started = row.processes.some((p) => p.status === "IN_PROGRESS" || p.status === "COMPLETED");
+  return started ? "IN_PROGRESS" : "NOT_STARTED";
+}
 
 const ACTIVITY_TYPE_CONFIG: Record<string, { label: string; color: string }> = {
   MONITORING: { label: "Monitoring", color: "bg-blue-100 text-blue-700" },
@@ -112,16 +114,19 @@ export default function DashboardPage() {
 
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  // Distinct project statuses present in the progress list, with counts, for the filter bar.
+  // Distinct workflow statuses present in the progress list, with counts, for the filter bar.
   const statusFilters = useMemo(() => {
     const counts = new Map<string, number>();
-    (tanks ?? []).forEach((t) => counts.set(t.status, (counts.get(t.status) ?? 0) + 1));
+    (tanks ?? []).forEach((t) => {
+      const status = tankWorkflowStatus(t);
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    });
     return Array.from(counts.entries()).map(([status, count]) => ({ status, count }));
   }, [tanks]);
 
   const filteredTanks = useMemo(() => {
     if (!tanks) return [];
-    return statusFilter === "ALL" ? tanks : tanks.filter((t) => t.status === statusFilter);
+    return statusFilter === "ALL" ? tanks : tanks.filter((t) => tankWorkflowStatus(t) === statusFilter);
   }, [tanks, statusFilter]);
 
   if (summaryLoading || tanksLoading || findingsLoading) return <LoadingState />;
@@ -185,7 +190,7 @@ export default function DashboardPage() {
                       onClick={() => setStatusFilter(status)}
                       className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${statusFilter === status ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}
                     >
-                      {PROJECT_STATUS_LABELS[status] ?? status.replace(/_/g, " ")} <span className="tabular-nums opacity-70">{count}</span>
+                      {PROCESS_STATUS_LABEL[status as ProcessStatus] ?? status.replace(/_/g, " ")} <span className="tabular-nums opacity-70">{count}</span>
                     </button>
                   ))}
                 </div>
@@ -196,7 +201,7 @@ export default function DashboardPage() {
                     <tr>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Tank</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Status</th>
-                      {/* Holds the running process, or the final one once the project is done. */}
+                      {/* Holds the running process, or the final one once the workflow is done. */}
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground hidden md:table-cell">Process</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-44">Progress</th>
                       <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">Findings</th>
@@ -214,17 +219,16 @@ export default function DashboardPage() {
                       // Resolved server-side: the running process, or the final one (highest
                       // sequenceOrder) once every process is completed.
                       const displayProcess = row.displayProcess;
-                      const tankId = row.tank?.id;
-                      return (
-                        <tr key={row.id} className={`hover:bg-muted/20 transition-colors ${tankId ? "cursor-pointer" : ""}`} onClick={() => tankId && navigate(ROUTES.TANK_DETAIL.replace(":tankId", tankId))}>
+                                      return (
+                        <tr key={row.id} className="hover:bg-muted/20 transition-colors cursor-pointer" onClick={() => navigate(ROUTES.TANK_DETAIL.replace(":tankId", row.id))}>
                           <td className="px-4 py-3">
                             <div>
-                              <span className="font-mono font-semibold text-xs">{row.tank?.tankNo ?? "—"}</span>
-                              {row.contractorCompany && <p className="text-muted-foreground text-xs leading-none mt-0.5 hidden sm:block">{row.contractorCompany.name}</p>}
+                              <span className="font-mono font-semibold text-xs">{row.tankNo}</span>
+                              {row.contractorName && <p className="text-muted-foreground text-xs leading-none mt-0.5 hidden sm:block">{row.contractorName}</p>}
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <StatusBadge status={row.status} />
+                            <ProcessStatusBadge status={tankWorkflowStatus(row)} />
                           </td>
                           <td className="px-4 py-3 hidden md:table-cell">
                             {displayProcess ? (

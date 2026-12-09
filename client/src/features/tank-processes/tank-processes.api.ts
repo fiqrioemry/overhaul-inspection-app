@@ -2,7 +2,7 @@
 import api from "@/lib/axios";
 import type { ResponseSuccess, ResponseOK } from "@/types/response.type";
 
-export type ProcessStatus = "NOT_STARTED" | "WAITING_REVIEW" | "REVIEWED" | "IN_PROGRESS" | "COMPLETED";
+export type ProcessStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
 
 export type ProcessType = "WORK" | "INSPECTION" | "TEST" | "NDT" | "COATING" | "COMMISSIONING";
 
@@ -85,8 +85,8 @@ export async function updateProcessDates(id: string, data: UpdateProcessDatesPay
   return res.data.data!;
 }
 
-// Direct-completion shortcut: transitions NOT_STARTED/IN_PROGRESS/WAITING_REVIEW/REVIEWED
-// straight to COMPLETED in one call, bypassing checklist/review requirements.
+// Direct-completion shortcut: transitions NOT_STARTED/IN_PROGRESS straight to COMPLETED in one
+// call, bypassing the checklist requirements.
 export async function completeProcessDirect(id: string): Promise<TankProcessDetail> {
   const res = await api.patch<ResponseSuccess<TankProcessDetail>>(`/processes/${id}/complete`, {});
   return res.data.data!;

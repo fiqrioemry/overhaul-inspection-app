@@ -12,15 +12,13 @@ export const PROCESS_KEYS = {
 };
 
 /**
- * A process-status change can complete or reopen its owning project on the server
- * (reconcileProjectStatusFromProcesses), so every mutation that moves a process refreshes the
- * project-shaped views too: the tank detail query backing the Projects tab, the tank-project
- * queries, and the dashboard's Tank Progress. Scoped key prefixes, never a blanket clear.
+ * A process-status change moves the tank's progress, so every mutation that changes a process
+ * refreshes the tank views (the single tank detail page) and the dashboard's Tank Progress too.
+ * Scoped key prefixes, never a blanket clear.
  */
-function invalidateProcessAndProjectQueries(queryClient: ReturnType<typeof useQueryClient>) {
+function invalidateProcessAndTankQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: PROCESS_KEYS.all });
   queryClient.invalidateQueries({ queryKey: ["tanks"] });
-  queryClient.invalidateQueries({ queryKey: ["tank-projects"] });
   queryClient.invalidateQueries({ queryKey: ["dashboard"] });
 }
 
@@ -57,7 +55,7 @@ export function useUpdateProcessStatus() {
     mutationFn: ({ id, data }: { id: string; data: UpdateProcessStatusPayload }) => updateProcessStatus(id, data),
     onSuccess: () => {
       toast.success("Process status updated");
-      invalidateProcessAndProjectQueries(queryClient);
+      invalidateProcessAndTankQueries(queryClient);
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);
@@ -71,7 +69,7 @@ export function useCompleteProcessDirect() {
     mutationFn: (id: string) => completeProcessDirect(id),
     onSuccess: () => {
       toast.success("Process marked as completed");
-      invalidateProcessAndProjectQueries(queryClient);
+      invalidateProcessAndTankQueries(queryClient);
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);
@@ -85,7 +83,7 @@ export function useCorrectProcessStatus() {
     mutationFn: ({ tankId, processId, data }: { tankId: string; processId: string; data: CorrectProcessStatusPayload }) => correctProcessStatus(tankId, processId, data),
     onSuccess: () => {
       toast.success("Process status updated");
-      invalidateProcessAndProjectQueries(queryClient);
+      invalidateProcessAndTankQueries(queryClient);
     },
     onError: (err: { message: string; status?: number }) => {
       toast.error(err.message);
@@ -115,10 +113,10 @@ export function useDeleteTankProcess() {
   return useMutation({
     mutationFn: (id: string) => deleteTankProcess(id),
     onSuccess: (res) => {
-      toast.success(res.message || "Process removed from project");
-      // Removing a process can complete the project it belonged to, so this refreshes the same
-      // project-shaped views as a status change.
-      invalidateProcessAndProjectQueries(queryClient);
+      toast.success(res.message || "Process removed from tank");
+      // Removing a process changes the tank's progress, so this refreshes the same views as a
+      // status change.
+      invalidateProcessAndTankQueries(queryClient);
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);

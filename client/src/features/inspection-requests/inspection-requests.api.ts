@@ -87,8 +87,7 @@ interface TankRef {
   id: string;
   tankNo: string;
   location?: string | null;
-  inspectionCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
-  contractorCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
+  contractorName?: string | null;
 }
 
 export interface CompanyRef {
@@ -96,17 +95,6 @@ export interface CompanyRef {
   name: string;
   type: "OWNER" | "INSPECTOR_COMPANY" | "CONTRACTOR";
   logoFile?: { url: string } | null;
-}
-
-// TankProject reference on the detail response; contractor / inspection
-// companies live at the project level (see server projectSelect).
-export interface InspectionRequestProjectRef {
-  id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-  inspectionCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
-  contractorCompany?: { id: string; name: string; logoFile: { url: string } | null } | null;
 }
 
 export interface PersonnelRef {
@@ -183,7 +171,6 @@ export interface InspectionRequestDetail {
   createdAt: string;
   updatedAt: string;
   tank: TankRef | null;
-  project?: InspectionRequestProjectRef | null;
   tankProcess: { id: string; name: string; type: string } | null;
   requestedByUser: { id: string; name: string; email: string } | null;
   executionCompany: CompanyRef | null;
@@ -196,9 +183,8 @@ export interface InspectionRequestDetail {
   summary: InspectionRequestSummary;
   // Resolved OWNER company logo (from the approver's company, else any OWNER company).
   inspectionLogoUrl: string | null;
-  // Contractor company resolved from the request's project, else the tank's
-  // most recent active project (used on the NDE clearance signature block).
-  contractorCompany?: CompanyRef | null;
+  // Contractor name taken from the tank (used on the NDE clearance signature block).
+  contractorName?: string | null;
   // Dynamic clearance-form support (optional: absent on older requests / legacy PT-RT).
   formTemplateId?: string | null;
   formTemplate?: InspectionFormTemplateInfo | null;
@@ -240,7 +226,6 @@ export interface CreateInspectionRequestPayload {
 export interface UpdateInspectionRequestPayload {
   testType?: InspectionRequestType;
   tankId?: string | null;
-  projectId?: string | null;
   tankProcessId?: string | null;
   requestDate?: string;
   assetHolder?: string | null;

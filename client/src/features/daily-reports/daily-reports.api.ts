@@ -51,7 +51,6 @@ export interface DailyReportAttachment {
 export interface DailyReportSummary {
   id: string;
   tankId: string | null;
-  projectId: string | null;
   tankProcessId: string | null;
   reportDate: string;
   activityType: DailyActivityType;
@@ -63,21 +62,12 @@ export interface DailyReportSummary {
   aiSuggestedDescription: string | null;
   createdAt: string;
   updatedAt: string;
-  // Resolved inspector brand: project.inspectionCompany, or the system INSPECTOR_COMPANY
-  // fallback for reports not linked to a project. Always present when one is configured.
+  // Resolved inspector brand: the system INSPECTOR_COMPANY. Always present when one is configured.
   inspectionCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
   tank: {
     id: string;
     tankNo: string;
     location: string | null;
-  } | null;
-  project: {
-    id: string;
-    projectNo: string;
-    type: string;
-    status: string;
-    inspectionCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
-    contractorCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
   } | null;
   tankProcess: { id: string; name: string; type?: string } | null;
   inspector: { id: string; name: string } | null;

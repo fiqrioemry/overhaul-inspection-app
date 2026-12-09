@@ -30,8 +30,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_MESSAGE: Partial<Record<ProcessStatus, string>> = {
   NOT_STARTED: "Start the process to begin checking items.",
-  WAITING_REVIEW: "Process is under review. Checklist is read-only.",
-  REVIEWED: "Process is reviewed. Checklist is read-only.",
   COMPLETED: "Process is completed. Checklist is read-only.",
 };
 

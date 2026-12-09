@@ -239,9 +239,6 @@ export default function InspectionRequestForm({ request }: InspectionRequestForm
         testType: values.testType as InspectionRequestType,
         tankId: nextTankId,
         tankProcessId: nextProcessId,
-        // Drop the stale project link when the tank/process context changes so
-        // the server re-derives it from the new process.
-        ...((nextTankId !== request.tankId || nextProcessId !== request.tankProcessId) && { projectId: null }),
         requestDate: values.requestDate,
         assetHolder: values.assetHolder || null,
         executionCompanyId: pick(values.executionCompanyId) ?? null,

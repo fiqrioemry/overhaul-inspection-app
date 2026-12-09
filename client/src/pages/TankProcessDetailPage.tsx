@@ -34,23 +34,17 @@ import type { ProcessStatus } from "@/features/tank-processes/tank-processes.api
 
 const NEXT_STATUS: Partial<Record<ProcessStatus, ProcessStatus>> = {
   NOT_STARTED: "IN_PROGRESS",
-  IN_PROGRESS: "WAITING_REVIEW",
-  WAITING_REVIEW: "REVIEWED",
-  REVIEWED: "COMPLETED",
+  IN_PROGRESS: "COMPLETED",
 };
 
 const STATUS_ACTION_LABEL: Partial<Record<ProcessStatus, string>> = {
   NOT_STARTED: "Start Process",
-  IN_PROGRESS: "Submit for Review",
-  WAITING_REVIEW: "Mark as Reviewed",
-  REVIEWED: "Complete Process",
+  IN_PROGRESS: "Complete Process",
 };
 
 const STATUS_ACTION_PERMISSION: Partial<Record<ProcessStatus, string>> = {
   NOT_STARTED: PERMISSIONS.PROCESS_UPDATE,
   IN_PROGRESS: PERMISSIONS.PROCESS_UPDATE,
-  WAITING_REVIEW: PERMISSIONS.INSPECTION_REQUEST_REVIEW,
-  REVIEWED: PERMISSIONS.PROCESS_UPDATE,
 };
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -119,13 +113,13 @@ export default function TankProcessDetailPage() {
   const actionPermission = STATUS_ACTION_PERMISSION[process.status] ?? PERMISSIONS.PROCESS_UPDATE;
   const isTestType = ["TEST", "NDT"].includes(process.type);
 
-  const FINDING_BLOCKED_STATUSES: ProcessStatus[] = ["NOT_STARTED", "COMPLETED", "REVIEWED"];
+  const FINDING_BLOCKED_STATUSES: ProcessStatus[] = ["NOT_STARTED", "COMPLETED"];
   const canAddFinding = !FINDING_BLOCKED_STATUSES.includes(process.status);
   const DAILY_REPORT_BLOCKED_STATUSES: ProcessStatus[] = ["NOT_STARTED", "COMPLETED"];
   const canAddDailyReport = !DAILY_REPORT_BLOCKED_STATUSES.includes(process.status);
   const hasOpenFindings = (findingsData?.items ?? []).some((f) => f.status === "OPEN");
   const hasUncheckedRequired = checklistResults.some((c) => c.status === "NOT_CHECKED" && c.isRequired);
-  const submitForReviewBlocked = nextStatus === "WAITING_REVIEW" && (hasOpenFindings || hasUncheckedRequired);
+  const completeBlocked = nextStatus === "COMPLETED" && (hasOpenFindings || hasUncheckedRequired);
 
   function handleStatusAdvance() {
     if (!nextStatus || !process) return;
@@ -158,7 +152,7 @@ export default function TankProcessDetailPage() {
             )}
             {nextStatus && actionLabel && (
               <PermissionGate permission={actionPermission}>
-                <Button variant="outline" onClick={handleStatusAdvance} disabled={updateStatus.isPending || submitForReviewBlocked} title={submitForReviewBlocked ? "Close all OPEN findings before submitting for review" : undefined}>
+                <Button variant="outline" onClick={handleStatusAdvance} disabled={updateStatus.isPending || completeBlocked} title={completeBlocked ? "Pass all required checklist items and resolve OPEN findings before completing" : undefined}>
                   {updateStatus.isPending ? "Saving..." : actionLabel}
                 </Button>
               </PermissionGate>
@@ -171,11 +165,11 @@ export default function TankProcessDetailPage() {
         <ProcessStatusBadge status={process.status} />
       </div>
 
-      {submitForReviewBlocked && (
+      {completeBlocked && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            Cannot submit for review:
+            Cannot complete this process:
             {hasUncheckedRequired && " required checklist items are not yet passed"}
             {hasUncheckedRequired && hasOpenFindings && ", and"}
             {hasOpenFindings && " there are OPEN findings that must be resolved"}.

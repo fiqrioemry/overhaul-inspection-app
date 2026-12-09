@@ -13,10 +13,10 @@ import { PROCESS_STATUS_OPTIONS } from "@/constants/process.constant";
 import { useCorrectProcessStatus } from "../tank-processes.query";
 import type { ProcessStatus, TankProcessSummary } from "../tank-processes.api";
 
-// The select is the only input, and it is constrained to the five workflow statuses — an
+// The select is the only input, and it is constrained to the three workflow statuses — an
 // arbitrary string cannot reach the mutation even if the field were tampered with.
 const schema = z.object({
-  targetStatus: z.enum(["NOT_STARTED", "IN_PROGRESS", "WAITING_REVIEW", "REVIEWED", "COMPLETED"]),
+  targetStatus: z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED"]),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -68,7 +68,7 @@ export default function ProcessStatusEditDialog({ open, onOpenChange, tankId, pr
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4 p-4">
           <DialogHeader>
             <DialogTitle>Edit Process Status</DialogTitle>
-            <DialogDescription>This manually changes the process status and may bypass the normal checklist and review workflow. Checklist results and other processes will not be changed.</DialogDescription>
+            <DialogDescription>This manually changes the process status and may bypass the normal checklist workflow. Checklist results and other processes will not be changed.</DialogDescription>
           </DialogHeader>
 
           <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">

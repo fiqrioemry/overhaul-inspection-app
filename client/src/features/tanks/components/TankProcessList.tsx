@@ -1,7 +1,7 @@
 // src/features/tanks/components/TankProcessList.tsx
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Plus, Trash2, CheckCircle2, PencilLine } from "lucide-react";
+import { ChevronRight, Plus, Trash2, CheckCircle2, PencilLine, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ProcessStatusBadge from "@/components/common/ProcessStatusBadge";
 import LoadingState from "@/components/common/LoadingState";
@@ -9,9 +9,10 @@ import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
 import PermissionGate from "@/components/common/PermissionGate";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
-import AddProcessDialog from "@/features/tank-projects/components/AddProcessDialog";
+import AddProcessDialog from "@/features/tank-processes/components/AddProcessDialog";
 import ProcessStatusEditDialog from "@/features/tank-processes/components/ProcessStatusEditDialog";
 import { useTankProcesses, useDeleteTankProcess, useCompleteProcessDirect } from "@/features/tank-processes/tank-processes.query";
+import { useGenerateTankProcesses } from "@/features/tanks/tanks.query";
 import type { TankProcessSummary, ProcessStatus } from "@/features/tank-processes/tank-processes.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
@@ -20,17 +21,17 @@ import { format } from "date-fns";
 // Statuses eligible for the "Mark as Completed" shortcut — must mirror the server's
 // DIRECT_COMPLETE_ELIGIBLE_STATUSES (server/src/modules/tank-processes/tank-process.service.ts).
 // This is only a UX affordance; the server is the source of truth for what's actually allowed.
-const DIRECT_COMPLETE_ELIGIBLE_STATUSES: ProcessStatus[] = ["NOT_STARTED", "IN_PROGRESS", "WAITING_REVIEW", "REVIEWED"];
+const DIRECT_COMPLETE_ELIGIBLE_STATUSES: ProcessStatus[] = ["NOT_STARTED", "IN_PROGRESS"];
 
 interface TankProcessListProps {
   tankId: string;
-  projectId?: string | null;
 }
 
-export default function TankProcessList({ tankId, projectId }: TankProcessListProps) {
+export default function TankProcessList({ tankId }: TankProcessListProps) {
   const { data: processes, isLoading, isError, refetch } = useTankProcesses(tankId);
   const deleteMutation = useDeleteTankProcess();
   const completeMutation = useCompleteProcessDirect();
+  const generateMutation = useGenerateTankProcesses();
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<TankProcessSummary | null>(null);
   const [completeTarget, setCompleteTarget] = useState<TankProcessSummary | null>(null);
@@ -46,18 +47,33 @@ export default function TankProcessList({ tankId, projectId }: TankProcessListPr
 
   return (
     <div className="space-y-3">
-      {projectId && (
-        <div className="flex justify-end">
-          <PermissionGate permission={PERMISSIONS.TANK_PROJECT_UPDATE}>
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="h-3.5 w-3.5" /> Add Process
-            </Button>
-          </PermissionGate>
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">Processes</h2>
+          <p className="text-xs text-muted-foreground">
+            {processes?.length ? `${processes.filter((p) => p.status === "COMPLETED").length} of ${processes.length} completed` : "Workflow of this tank"}
+          </p>
         </div>
-      )}
+        <PermissionGate permission={PERMISSIONS.PROCESS_UPDATE}>
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-3.5 w-3.5" /> Add Process
+          </Button>
+        </PermissionGate>
+      </div>
 
       {!processes?.length ? (
-        <EmptyState title="No processes found" description="This tank has no process list yet." />
+        <EmptyState
+          title="No processes yet"
+          description="This tank has no workflow. Generate the default process list, or add processes one by one."
+          icon={Workflow}
+          action={
+            <PermissionGate permission={PERMISSIONS.PROCESS_UPDATE}>
+              <Button size="sm" onClick={() => generateMutation.mutate({ id: tankId })} disabled={generateMutation.isPending}>
+                {generateMutation.isPending ? "Generating..." : "Generate Default Processes"}
+              </Button>
+            </PermissionGate>
+          }
+        />
       ) : (
         <div className="rounded-lg border overflow-hidden">
           <table className="w-full text-sm">
@@ -136,7 +152,7 @@ export default function TankProcessList({ tankId, projectId }: TankProcessListPr
         </div>
       )}
 
-      {projectId && <AddProcessDialog open={addOpen} onOpenChange={setAddOpen} projectId={projectId} />}
+      <AddProcessDialog open={addOpen} onOpenChange={setAddOpen} tankId={tankId} />
 
       {editStatusProcess && <ProcessStatusEditDialog open onOpenChange={(open) => !open && setEditStatusId(null)} tankId={tankId} process={editStatusProcess} />}
 
@@ -144,7 +160,7 @@ export default function TankProcessList({ tankId, projectId }: TankProcessListPr
         open={Boolean(removeTarget)}
         onOpenChange={(open) => !open && setRemoveTarget(null)}
         title="Remove Process"
-        description={`Remove "${removeTarget?.name ?? ""}" from this project's process list? This cannot be undone.`}
+        description={`Remove "${removeTarget?.name ?? ""}" from this tank's process list? This cannot be undone.`}
         confirmLabel="Remove"
         variant="destructive"
         loading={deleteMutation.isPending}
@@ -158,7 +174,7 @@ export default function TankProcessList({ tankId, projectId }: TankProcessListPr
         open={Boolean(completeTarget)}
         onOpenChange={(open) => !open && setCompleteTarget(null)}
         title="Mark process as completed?"
-        description="This process will be completed immediately without requiring the remaining checklist or review stages. Incomplete checklist items will not be changed."
+        description="This process will be completed immediately without requiring the remaining checklist items. Incomplete checklist items will not be changed."
         confirmLabel="Confirm"
         loading={completeMutation.isPending}
         onConfirm={() => {

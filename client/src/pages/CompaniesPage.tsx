@@ -74,7 +74,7 @@ export default function CompaniesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Companies"
-        description="Manage companies involved in tank inspection projects"
+        description="Manage companies involved in tank inspection"
         action={
           <PermissionGate permission={PERMISSIONS.COMPANY_CREATE}>
             <Button onClick={openCreate}>

@@ -30,7 +30,7 @@ export default function DailyReportListPrintPage() {
   const reports = data?.items ?? [];
 
   const firstReport = reports[0];
-  const inspectionCompany = firstReport?.inspectionCompany ?? firstReport?.project?.inspectionCompany ?? null;
+  const inspectionCompany = firstReport?.inspectionCompany ?? null;
   const companyName = inspectionCompany?.name ?? null;
   const companyLogoUrl = inspectionCompany?.logoFile?.url ?? null;
 

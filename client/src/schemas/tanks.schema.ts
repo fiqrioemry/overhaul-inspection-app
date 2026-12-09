@@ -67,8 +67,8 @@ const CATEGORY_ENUM = z.enum(["OVERHAUL", "NON_OVERHAUL"]);
 const personNameSchema = z.string().trim().max(150, "Maximum 150 characters").optional();
 const SERVICE_ENUM = z.enum(["AVTUR","NAPTHA","PREMIUM","PERTALITE","PERTAMAX","PERTAMAX_TURBO","SOLAR","DEXLITE","PERTAMINA_DEX","KEROSENE","CRUDE_OIL","FUEL_OIL","LUBRICATING_OIL","LPG","CONDENSATE","SLOP_OIL","OTHER"]);
 
-// Tank is a physical asset only. Contractor, inspection company and overhaul
-// schedule are now part of TankProject, not the tank.
+// A tank is a physical asset that owns its own process workflow. Contractor name and QC
+// inspector are plain tank fields; there is no project layer.
 export const createTankSchema = z.object({
   tankNo: z.string().min(1, "Tank number is required"),
   location: z.enum(["SUNGAI_GERONG", "PLADJU"]).optional(),

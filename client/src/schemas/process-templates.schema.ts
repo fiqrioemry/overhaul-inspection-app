@@ -12,7 +12,6 @@ export const PROCESS_TYPE_OPTIONS = [
 
 export const REQUIRED_STATUS_OPTIONS = [
   { label: "Completed", value: "COMPLETED" },
-  { label: "Reviewed", value: "REVIEWED" },
 ];
 
 export const createProcessTemplateSchema = z.object({
@@ -42,7 +41,7 @@ export type AddCriteriaToTemplateFormValues = z.infer<typeof addCriteriaToTempla
 
 export const addDependencySchema = z.object({
   dependsOnId: z.string().min(1, "Process is required"),
-  requiredStatus: z.enum(["COMPLETED", "REVIEWED"]),
+  requiredStatus: z.enum(["COMPLETED"]),
   isRequired: z.boolean(),
   applicabilityRule: z.string().optional(),
 });

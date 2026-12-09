@@ -38,7 +38,7 @@ export default function DailyReportDetailPage() {
   const activityLabel = ACTIVITY_LABEL[report.activityType] ?? report.activityType.replace(/_/g, " ");
   const locationLabel = report.tank?.location ? (LOCATION_LABEL[report.tank.location] ?? report.tank.location) : null;
 
-  const inspectionCompany = report.inspectionCompany ?? report.project?.inspectionCompany ?? null;
+  const inspectionCompany = report.inspectionCompany ?? null;
   const inspectionLogoUrl = inspectionCompany?.logoFile?.url ?? null;
 
   const attachments = report.attachments;

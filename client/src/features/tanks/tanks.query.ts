@@ -1,13 +1,15 @@
 // src/features/tanks/tanks.query.ts
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listTanks, getTankById, createTank, updateTank, deleteTank, extractTankDocument } from "./tanks.api";
+import { listTanks, getTankById, createTank, updateTank, deleteTank, extractTankDocument, getAvailableProcessTemplates, generateTankProcesses } from "./tanks.api";
+import { PROCESS_KEYS } from "@/features/tank-processes/tank-processes.query";
 import type { ListTanksParams, CreateTankPayload, UpdateTankPayload } from "./tanks.api";
 
 export const TANK_KEYS = {
   all: ["tanks"] as const,
   list: (params: ListTanksParams) => ["tanks", "list", params] as const,
   detail: (id: string) => ["tanks", "detail", id] as const,
+  availableTemplates: (id: string) => ["tanks", "detail", id, "available-templates"] as const,
 };
 
 export function useTanks(params: ListTanksParams) {
@@ -31,8 +33,8 @@ export function useCreateTank() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: CreateTankPayload) => createTank(data),
-    onSuccess: () => {
-      toast.success("Tank asset created. Create a tank project to start an overhaul workflow.");
+    onSuccess: (tank) => {
+      toast.success(tank.category === "OVERHAUL" ? "Tank created with its overhaul workflow." : "Tank created.");
       queryClient.invalidateQueries({ queryKey: TANK_KEYS.all });
     },
     onError: (err: { message: string }) => {
@@ -72,6 +74,31 @@ export function useDeleteTank() {
     onSuccess: (res) => {
       toast.success(res.message || "Tank deleted successfully");
       queryClient.invalidateQueries({ queryKey: TANK_KEYS.all });
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message);
+    },
+  });
+}
+
+export function useAvailableProcessTemplates(tankId?: string | null) {
+  return useQuery({
+    queryKey: TANK_KEYS.availableTemplates(tankId ?? ""),
+    queryFn: () => getAvailableProcessTemplates(tankId!),
+    enabled: Boolean(tankId),
+    staleTime: 1000 * 10,
+  });
+}
+
+export function useGenerateTankProcesses() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, processTemplateIds }: { id: string; processTemplateIds?: string[] }) => generateTankProcesses(id, processTemplateIds),
+    onSuccess: (res) => {
+      toast.success(res.generated > 0 ? `${res.generated} process(es) added.` : "No new process was added — it may already be on the tank.");
+      queryClient.invalidateQueries({ queryKey: TANK_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: PROCESS_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);

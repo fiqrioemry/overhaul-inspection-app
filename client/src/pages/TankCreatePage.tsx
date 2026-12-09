@@ -25,7 +25,7 @@ export default function TankCreatePage() {
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
-      <PageHeader title="Create Tank" description="Register a physical tank asset. Overhaul projects are created separately." />
+      <PageHeader title="Create Tank" description="Register a tank. An Overhaul tank gets its default process workflow automatically." />
       <TankForm mode="create" onSubmit={handleSubmit} isPending={createMutation.isPending} />
     </div>
   );
