@@ -9,11 +9,9 @@ import EmptyState from "@/components/common/EmptyState";
 import SectionHeader from "@/components/common/SectionHeader";
 import PermissionGate from "@/components/common/PermissionGate";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
-import InlineAutoSaveField from "@/components/fields/InlineAutoSaveField";
 import InlineRichTextField from "@/components/fields/InlineRichTextField";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { useAuthStore } from "@/stores/auth.store";
-import { htmlToPlainText, plainTextToHtml } from "@/utils/richText";
 import { toast } from "sonner";
 import { useDailyReports, useInlineUpdateDailyReport, useAddDailyReportPhotos, useDeleteDailyReport } from "../daily-reports.query";
 import type { DailyReportSummary } from "../daily-reports.api";
@@ -88,13 +86,12 @@ function ProgressRow({ report, canEdit, onViewPhotos, onDelete }: ProgressRowPro
       </div>
       <div className="order-4 col-span-2 min-w-0 md:order-3 md:col-span-1">
         <span className="mb-0.5 block px-2.5 text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Remarks</span>
-        <InlineAutoSaveField
+        <InlineRichTextField
           ariaLabel="Remarks"
-          multiline
           placeholder="Add remarks..."
-          value={htmlToPlainText(report.remarks)}
+          value={report.remarks ?? ""}
           readOnly={!canEdit}
-          onSave={(text) => inlineUpdate.mutateAsync({ id: report.id, data: { remarks: plainTextToHtml(text) } })}
+          onSave={(remarks) => inlineUpdate.mutateAsync({ id: report.id, data: { remarks: remarks || null } })}
         />
       </div>
       <div className="order-2 flex items-center justify-end gap-1 md:order-4">

@@ -9,7 +9,10 @@ import { cn } from "@/lib/utils";
 interface InlineRichTextFieldProps {
   /** The HTML the server holds. */
   value: string;
-  /** Persist the edited HTML. Reject to keep the editor open and flag the cell. */
+  /**
+   * Persist the edited HTML. Reject to keep the editor open and flag the cell. For an optional
+   * field cleared by the user this is called with "" (never an empty "<p></p>").
+   */
   onSave: (html: string) => Promise<unknown>;
   required?: boolean;
   placeholder?: string;
@@ -34,6 +37,7 @@ export default function InlineRichTextField({ value, onSave, required = false, p
     setStatus("idle");
   }
   const current = saved ?? value;
+  const hasText = Boolean(htmlToPlainText(current));
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,9 +62,12 @@ export default function InlineRichTextField({ value, onSave, required = false, p
 
   function flush(): Promise<boolean> {
     clearTimer();
-    const html = pendingRef.current;
+    const edited = pendingRef.current;
     pendingRef.current = null;
-    if (html === null || html === valueRef.current) return Promise.resolve(true);
+    if (edited === null) return Promise.resolve(true);
+    // An optional field with no text left is empty, not "<p></p>".
+    const html = !required && !htmlToPlainText(edited) ? "" : edited;
+    if (html === valueRef.current) return Promise.resolve(true);
     if (required && !htmlToPlainText(html)) {
       pendingRef.current = html;
       setErrorText("Description cannot be empty.");
@@ -109,7 +116,7 @@ export default function InlineRichTextField({ value, onSave, required = false, p
   }
 
   if (readOnly) {
-    return current ? <div className="rich-text px-2.5 py-1.5 text-sm" dangerouslySetInnerHTML={{ __html: current }} /> : <p className="px-2.5 py-1.5 text-sm text-muted-foreground">—</p>;
+    return hasText ? <div className="rich-text px-2.5 py-1.5 text-sm" dangerouslySetInnerHTML={{ __html: current }} /> : <p className="px-2.5 py-1.5 text-sm text-muted-foreground">—</p>;
   }
 
   if (!editing) {
@@ -127,7 +134,7 @@ export default function InlineRichTextField({ value, onSave, required = false, p
           status === "error" && "border-destructive",
         )}
       >
-        {current ? <div className="rich-text" dangerouslySetInnerHTML={{ __html: current }} /> : <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
+        {hasText ? <div className="rich-text" dangerouslySetInnerHTML={{ __html: current }} /> : <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
       </div>
     );
   }
