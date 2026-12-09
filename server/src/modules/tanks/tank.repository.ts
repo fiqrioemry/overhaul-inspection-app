@@ -71,8 +71,8 @@ export class TankRepository {
       where: { tankId },
       orderBy: { sequenceOrder: "asc" },
       include: {
-        processTemplate: { select: { code: true, isOptional: true, applicabilityRule: true } },
-        _count: { select: { checklistResults: true, findings: true } },
+        processTemplate: { select: { isOptional: true, applicabilityRule: true } },
+        _count: { select: { findings: true } },
       },
     });
   }
@@ -83,7 +83,7 @@ export class TankRepository {
     return pgsql.processTemplate.findMany({
       where: { isActive: true, deletedAt: null, tankProcesses: { none: { tankId } } },
       orderBy: { sequenceOrder: "asc" },
-      select: { id: true, code: true, name: true, type: true, sequenceOrder: true, isOptional: true, applicabilityRule: true },
+      select: { id: true, name: true, type: true, sequenceOrder: true, isOptional: true, applicabilityRule: true },
     });
   }
 }

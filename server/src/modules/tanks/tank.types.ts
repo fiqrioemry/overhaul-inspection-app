@@ -67,8 +67,8 @@ export interface TankProcessSummaryItem {
   type: string;
   sequenceOrder: number;
   status: string;
-  processTemplate: { code: string; isOptional: boolean; applicabilityRule: string | null } | null;
-  _count: { checklistResults: number; findings: number };
+  processTemplate: { isOptional: boolean; applicabilityRule: string | null } | null;
+  _count: { findings: number };
 }
 
 export interface TankListResult {

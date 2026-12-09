@@ -11,7 +11,6 @@ import {
   CriteriaSeverity,
   ProcessType,
   ProcessStatusEnum,
-  ChecklistStatusEnum,
   TankLocationEnum,
   TankServiceEnum,
   TankCategoryEnum,
@@ -250,23 +249,24 @@ const acceptanceCriteriaData = [
 
 // ─── Batch 2: Process Templates ───────────────────────────────────────────────
 
+// `key` is seed-local only (it links the criteria / dependency maps below); it is not stored.
 const processTemplatesData = [
-  { code: "PT-001", name: "Pembersihan Tangki", type: ProcessType.WORK, sequenceOrder: 1, isOptional: false },
-  { code: "PT-002", name: "Pembongkaran Tangki Existing", type: ProcessType.WORK, sequenceOrder: 2, isOptional: false },
-  { code: "PT-003", name: "Pekerjaan Pondasi", type: ProcessType.WORK, sequenceOrder: 3, isOptional: false },
-  { code: "PT-004", name: "Pemasangan Pelat Dasar (Bottom Plate)", type: ProcessType.WORK, sequenceOrder: 4, isOptional: false },
-  { code: "PT-005", name: "Uji Kebocoran Minyak (Oil Leak Test)", type: ProcessType.TEST, sequenceOrder: 5, isOptional: false },
-  { code: "PT-006", name: "Uji Pneumatik Pelat Dasar (Pneumatic Bottom Test)", type: ProcessType.TEST, sequenceOrder: 6, isOptional: false },
-  { code: "PT-007", name: "Pemasangan dan Pengelasan Shell Plate", type: ProcessType.WORK, sequenceOrder: 7, isOptional: false },
-  { code: "PT-008", name: "Uji Radiografi Shell (Radiography Shell Test)", type: ProcessType.NDT, sequenceOrder: 8, isOptional: false },
-  { code: "PT-009", name: "Uji Pneumatik Reinforcement Pad", type: ProcessType.TEST, sequenceOrder: 9, isOptional: false },
-  { code: "PT-010", name: "Hydrotest Shell", type: ProcessType.TEST, sequenceOrder: 10, isOptional: false },
-  { code: "PT-011", name: "Hydrotest Steam Coil Pipe", type: ProcessType.TEST, sequenceOrder: 11, isOptional: true, applicabilityRule: "STEAM_COIL" },
-  { code: "PT-012", name: "Hydrotest Inlet/Outlet Pipe", type: ProcessType.TEST, sequenceOrder: 12, isOptional: false },
-  { code: "PT-013", name: "Pemasangan dan Pengelasan Roof Plate", type: ProcessType.WORK, sequenceOrder: 13, isOptional: false },
-  { code: "PT-014", name: "Uji Pneumatik Roof (Pneumatic Roof Test)", type: ProcessType.TEST, sequenceOrder: 14, isOptional: false },
-  { code: "PT-015", name: "Inspeksi Coating dan Finishing", type: ProcessType.COATING, sequenceOrder: 15, isOptional: false },
-  { code: "PT-016", name: "Commissioning dan Serah Terima", type: ProcessType.COMMISSIONING, sequenceOrder: 16, isOptional: false },
+  { key: "PT-001", name: "Pembersihan Tangki", type: ProcessType.WORK, sequenceOrder: 1, isOptional: false },
+  { key: "PT-002", name: "Pembongkaran Tangki Existing", type: ProcessType.WORK, sequenceOrder: 2, isOptional: false },
+  { key: "PT-003", name: "Pekerjaan Pondasi", type: ProcessType.WORK, sequenceOrder: 3, isOptional: false },
+  { key: "PT-004", name: "Pemasangan Pelat Dasar (Bottom Plate)", type: ProcessType.WORK, sequenceOrder: 4, isOptional: false },
+  { key: "PT-005", name: "Uji Kebocoran Minyak (Oil Leak Test)", type: ProcessType.TEST, sequenceOrder: 5, isOptional: false },
+  { key: "PT-006", name: "Uji Pneumatik Pelat Dasar (Pneumatic Bottom Test)", type: ProcessType.TEST, sequenceOrder: 6, isOptional: false },
+  { key: "PT-007", name: "Pemasangan dan Pengelasan Shell Plate", type: ProcessType.WORK, sequenceOrder: 7, isOptional: false },
+  { key: "PT-008", name: "Uji Radiografi Shell (Radiography Shell Test)", type: ProcessType.NDT, sequenceOrder: 8, isOptional: false },
+  { key: "PT-009", name: "Uji Pneumatik Reinforcement Pad", type: ProcessType.TEST, sequenceOrder: 9, isOptional: false },
+  { key: "PT-010", name: "Hydrotest Shell", type: ProcessType.TEST, sequenceOrder: 10, isOptional: false },
+  { key: "PT-011", name: "Hydrotest Steam Coil Pipe", type: ProcessType.TEST, sequenceOrder: 11, isOptional: true, applicabilityRule: "STEAM_COIL" },
+  { key: "PT-012", name: "Hydrotest Inlet/Outlet Pipe", type: ProcessType.TEST, sequenceOrder: 12, isOptional: false },
+  { key: "PT-013", name: "Pemasangan dan Pengelasan Roof Plate", type: ProcessType.WORK, sequenceOrder: 13, isOptional: false },
+  { key: "PT-014", name: "Uji Pneumatik Roof (Pneumatic Roof Test)", type: ProcessType.TEST, sequenceOrder: 14, isOptional: false },
+  { key: "PT-015", name: "Inspeksi Coating dan Finishing", type: ProcessType.COATING, sequenceOrder: 15, isOptional: false },
+  { key: "PT-016", name: "Commissioning dan Serah Terima", type: ProcessType.COMMISSIONING, sequenceOrder: 16, isOptional: false },
 ];
 
 // Criteria to map per process (code -> criteria codes)
@@ -539,13 +539,13 @@ async function main() {
   // ── Batch 2: Process Templates ───────────────────────────────────────────────
   console.log("\n⚙️  Seeding process templates...");
   const processMap: Record<string, string> = {};
-  for (const pt of processTemplatesData) {
-    const existing = await prisma.processTemplate.findUnique({ where: { code: pt.code } });
+  for (const { key, ...pt } of processTemplatesData) {
+    const existing = await prisma.processTemplate.findFirst({ where: { name: pt.name, deletedAt: null } });
     const created = existing
-      ? await prisma.processTemplate.update({ where: { id: existing.id }, data: { name: pt.name, sequenceOrder: pt.sequenceOrder } })
+      ? await prisma.processTemplate.update({ where: { id: existing.id }, data: { sequenceOrder: pt.sequenceOrder } })
       : await prisma.processTemplate.create({ data: pt });
-    processMap[pt.code] = created.id;
-    console.log(`  ✅ [${created.code}] ${created.name}`);
+    processMap[key] = created.id;
+    console.log(`  ✅ [${key}] ${created.name}`);
   }
 
   // ── Batch 2: Process Criteria Mappings ───────────────────────────────────────
@@ -690,7 +690,6 @@ async function main() {
   const activeTemplates = await prisma.processTemplate.findMany({
     where: { isActive: true, deletedAt: null },
     orderBy: { sequenceOrder: "asc" },
-    include: { processCriteria: true },
   });
 
   // Rule-bound templates (e.g. STEAM_COIL) are opt-in, matching ProcessGenerationService.
@@ -706,7 +705,7 @@ async function main() {
       });
       if (existing) continue;
 
-      const tankProcess = await prisma.tankProcess.create({
+      await prisma.tankProcess.create({
         data: {
           tankId: overhaulTank.id,
           processTemplateId: template.id,
@@ -716,17 +715,6 @@ async function main() {
           status: ProcessStatusEnum.NOT_STARTED,
         },
       });
-
-      if (template.processCriteria.length > 0) {
-        await prisma.checklistResult.createMany({
-          data: template.processCriteria.map((pc) => ({
-            tankProcessId: tankProcess.id,
-            criteriaId: pc.criteriaId,
-            status: ChecklistStatusEnum.NOT_CHECKED,
-          })),
-          skipDuplicates: true,
-        });
-      }
     }
     console.log(`  ✅ Workflow generated for ${overhaulTankNo}`);
   }

@@ -34,7 +34,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } }); // cascades processes -> checklist
+  await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } }); // cascades processes
   await pgsql.processTemplate.deleteMany({ where: { id: { in: templateIds } } }).catch(() => {});
   await pgsql.tank.deleteMany({ where: { createdBy: actorUserId } });
   await pgsql.user.delete({ where: { id: actorUserId } }).catch(() => {});
@@ -71,7 +71,7 @@ describe("TankService.generateProcesses / getAvailableTemplates", () => {
 
   test("a single template can be added, and then drops out of the available list", async () => {
     const template = await pgsql.processTemplate.create({
-      data: { code: `TEST-GEN-TPL-${crypto.randomUUID()}`, name: "Generation Extra", type: ProcessType.WORK, sequenceOrder: 9999 },
+      data: { name: `Generation Extra ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: 9999 },
     });
     templateIds.push(template.id);
     const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);

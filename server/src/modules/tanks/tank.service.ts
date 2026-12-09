@@ -55,8 +55,8 @@ function rethrowTankNoConflict(err: unknown): never {
 }
 
 export class TankService {
-  // Creates the tank. An OVERHAUL tank also gets its default process workflow (TankProcess +
-  // checklist results) in the same transaction; a NON_OVERHAUL tank starts without one, and
+  // Creates the tank. An OVERHAUL tank also gets its default process workflow (TankProcess rows)
+  // in the same transaction; a NON_OVERHAUL tank starts without one, and
   // processes can be generated or added later from the tank page.
   static async createTank(data: CreateTankRequest, createdBy: string, c?: Context, files: File[] = []) {
     // Only active tanks (deleted_at IS NULL) block a tank_no; soft-deleted numbers are reusable.

@@ -5,7 +5,6 @@ const tankProcessSuccessMessage = {
   CORRECT_PROCESS_STATUS: "Process status corrected successfully",
   UPDATE_PROCESS_DATES: "Process dates updated successfully",
   GET_ELIGIBILITY: "Eligibility checked successfully",
-  GET_CHECKLIST: "Checklist retrieved successfully",
   DELETE_PROCESS: "Process removed from tank successfully",
 };
 

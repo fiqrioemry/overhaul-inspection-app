@@ -1,12 +1,5 @@
 import { pgsql } from "@/lib/database";
-import { ChecklistStatusEnum, FindingStatusEnum } from "generated/prisma";
-
-export interface ChecklistDetail {
-  criteriaId: string | null;
-  name: string;
-  status: string;
-  required: boolean;
-}
+import { FindingStatusEnum } from "generated/prisma";
 
 export interface FindingDetail {
   id: string;
@@ -22,7 +15,6 @@ export interface DependencyDetail {
 
 export interface EligibilityResult {
   eligible: boolean;
-  checklist: ChecklistDetail[];
   findings: FindingDetail[];
   dependencies: DependencyDetail[];
   reasons: string[];
@@ -40,18 +32,13 @@ export class EligibilityService {
     if (!tankProcess) {
       return {
         eligible: false,
-        checklist: [],
         findings: [],
         dependencies: [],
         reasons: ["Process not found"],
       };
     }
 
-    const [checklistItems, blockingFindings, processDeps] = await Promise.all([
-      pgsql.checklistResult.findMany({
-        where: { tankProcessId },
-        include: { criteria: { select: { id: true, name: true, isRequired: true } } },
-      }),
+    const [blockingFindings, processDeps] = await Promise.all([
       pgsql.finding.findMany({
         where: {
           tankProcessId,
@@ -69,22 +56,7 @@ export class EligibilityService {
 
     const reasons: string[] = [];
 
-    // 1. Checklist check — criteria is null for CUSTOM items; fall back to row fields.
-    const checklistDetails: ChecklistDetail[] = checklistItems.map((item) => ({
-      criteriaId: item.criteriaId,
-      name: item.criteria?.name ?? item.customName ?? "Checklist item",
-      status: item.status,
-      required: item.isRequired,
-    }));
-
-    const failedRequired = checklistItems.filter(
-      (item) => item.isRequired && item.status !== ChecklistStatusEnum.PASSED,
-    );
-    if (failedRequired.length > 0) {
-      reasons.push(`${failedRequired.length} required checklist item(s) not passed`);
-    }
-
-    // 2. Findings check
+    // 1. Findings check
     const findingDetails: FindingDetail[] = blockingFindings.map((f) => ({
       id: f.id,
       findingNo: f.findingNo,
@@ -94,7 +66,7 @@ export class EligibilityService {
       reasons.push(`${blockingFindings.length} blocking finding(s) still open`);
     }
 
-    // 3. Dependency check (now based on process status, not result)
+    // 2. Dependency check (now based on process status, not result)
     const dependencyDetails: DependencyDetail[] = [];
     for (const dep of processDeps) {
       const dependedProcess = await pgsql.tankProcess.findUnique({
@@ -121,7 +93,6 @@ export class EligibilityService {
 
     return {
       eligible: reasons.length === 0,
-      checklist: checklistDetails,
       findings: findingDetails,
       dependencies: dependencyDetails,
       reasons,

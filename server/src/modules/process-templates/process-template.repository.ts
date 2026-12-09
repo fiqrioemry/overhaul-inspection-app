@@ -12,7 +12,6 @@ import {
 
 const templateSelect = {
   id: true,
-  code: true,
   name: true,
   type: true,
   sequenceOrder: true,
@@ -47,7 +46,7 @@ const dependencySelect = {
   createdAt: true,
   updatedAt: true,
   requiredProcessTemplate: {
-    select: { id: true, code: true, name: true, type: true, sequenceOrder: true },
+    select: { id: true, name: true, type: true, sequenceOrder: true },
   },
 } as const;
 
@@ -55,7 +54,6 @@ export class ProcessTemplateRepository {
   static async create(data: CreateProcessTemplateRequest) {
     return database.processTemplate.create({
       data: {
-        code: data.code,
         name: data.name,
         type: data.type,
         sequenceOrder: data.sequenceOrder,
@@ -83,24 +81,12 @@ export class ProcessTemplateRepository {
     });
   }
 
-  static async findByCode(code: string) {
-    return database.processTemplate.findUnique({
-      where: { code },
-      select: { id: true },
-    });
-  }
-
   static async findMany(query: ListProcessTemplatesQuery) {
     const { page, limit, search, type, isActive, orderBy, sortBy } = query;
 
     const where: Prisma.ProcessTemplateWhereInput = {
       deletedAt: null,
-      ...(search && {
-        OR: [
-          { code: { contains: search, mode: "insensitive" } },
-          { name: { contains: search, mode: "insensitive" } },
-        ],
-      }),
+      ...(search && { name: { contains: search, mode: "insensitive" } }),
       ...(type && { type }),
       ...(isActive !== undefined && { isActive }),
     };
@@ -123,7 +109,6 @@ export class ProcessTemplateRepository {
     return database.processTemplate.update({
       where: { id, deletedAt: null },
       data: {
-        ...(data.code !== undefined && { code: data.code }),
         ...(data.name !== undefined && { name: data.name }),
         ...(data.type !== undefined && { type: data.type }),
         ...(data.sequenceOrder !== undefined && { sequenceOrder: data.sequenceOrder }),

@@ -14,7 +14,6 @@ export interface TankProcessDetail {
   tank: { id: string; tankNo: string };
   processTemplate: {
     id: string;
-    code: string;
     name: string;
     type: string;
     sequenceOrder: number;
@@ -24,5 +23,5 @@ export interface TankProcessDetail {
     createdAt: Date;
     updatedAt: Date;
   } | null;
-  _count: { checklistResults: number; findings: number; inspectionRequests: number };
+  _count: { findings: number; inspectionRequests: number };
 }

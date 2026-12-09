@@ -122,16 +122,6 @@ enum ProcessStatusEnum {
   COMPLETED
 }
 
-enum ChecklistStatusEnum {
-  NOT_CHECKED
-  PASSED
-}
-
-enum ChecklistSourceEnum {
-  TEMPLATE
-  CUSTOM
-}
-
 enum FindingStatusEnum {
   OPEN
   IN_REPAIR
@@ -272,7 +262,6 @@ model User {
   approvedRequests   InspectionRequest[] @relation("InspectionRequestApprovedBy")
   createdFindings    Finding[]           @relation("FindingCreatedBy")
   closedFindings     Finding[]           @relation("FindingClosedBy")
-  checkedChecklists  ChecklistResult[]   @relation("ChecklistCheckedBy")
   createdTestRecords TestRecord[]        @relation("TestRecordCreatedBy")
   dailyReports       DailyReport[]       @relation("DailyReportInspector")
   avatarFile         FileStorage?        @relation("UserAvatar", fields: [avatarFileStorageId], references: [id], onDelete: SetNull)
@@ -478,10 +467,9 @@ model AcceptanceCriteria {
   updatedAt      DateTime         @updatedAt @map("updated_at")
   deletedAt      DateTime?        @map("deleted_at")
 
-  criteriaRefs     CriteriaReference[]
-  processCriteria  ProcessCriteriaTemplate[]
-  checklistResults ChecklistResult[]
-  findings         Finding[]
+  criteriaRefs    CriteriaReference[]
+  processCriteria ProcessCriteriaTemplate[]
+  findings        Finding[]
 
   @@index([code])
   @@index([acceptanceType])
@@ -510,7 +498,6 @@ model CriteriaReference {
 
 model ProcessTemplate {
   id                String      @id @default(cuid())
-  code              String      @unique
   name              String
   type              ProcessType
   sequenceOrder     Int         @map("sequence_order")
@@ -666,7 +653,6 @@ model TankProcess {
   tank            Tank            @relation(fields: [tankId], references: [id], onDelete: Cascade)
   processTemplate ProcessTemplate @relation(fields: [processTemplateId], references: [id], onDelete: Restrict)
 
-  checklistResults   ChecklistResult[]
   findings           Finding[]
   inspectionRequests InspectionRequest[]
   testRecords        TestRecord[]
@@ -676,39 +662,6 @@ model TankProcess {
   @@index([tankId])
   @@index([status])
   @@map("tank_processes")
-}
-
-model ChecklistResult {
-  id                   String              @id @default(cuid())
-  tankProcessId        String              @map("tank_process_id")
-  criteriaId           String?             @map("criteria_id")
-  source               ChecklistSourceEnum @default(TEMPLATE) @map("source")
-  status               ChecklistStatusEnum @default(NOT_CHECKED)
-  // custom checklist fields (used when source = CUSTOM)
-  customName           String?             @map("custom_name")
-  customDescription    String?             @map("custom_description")
-  customAcceptanceText String?             @map("custom_acceptance_text")
-  customMethod         String?             @map("custom_method")
-  customReferenceText  String?             @map("custom_reference_text")
-  sequenceOrder        Int                 @default(0) @map("sequence_order")
-  isRequired           Boolean             @default(true) @map("is_required")
-  remarks              String?
-  checkedBy            String?             @map("checked_by")
-  checkedAt            DateTime?           @map("checked_at")
-  createdAt            DateTime            @default(now()) @map("created_at")
-  updatedAt            DateTime            @updatedAt @map("updated_at")
-
-  tankProcess   TankProcess         @relation(fields: [tankProcessId], references: [id], onDelete: Cascade)
-  criteria      AcceptanceCriteria? @relation(fields: [criteriaId], references: [id], onDelete: SetNull)
-  checkedByUser User?               @relation("ChecklistCheckedBy", fields: [checkedBy], references: [id])
-
-  // criteriaId is nullable for CUSTOM; NULL values are distinct in PostgreSQL UNIQUE so multiple custom items per process are allowed
-  @@unique([tankProcessId, criteriaId])
-  @@index([tankProcessId])
-  @@index([criteriaId])
-  @@index([status])
-  @@index([source])
-  @@map("checklist_results")
 }
 
 model Finding {

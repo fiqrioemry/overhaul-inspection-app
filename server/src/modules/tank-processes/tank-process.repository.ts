@@ -8,7 +8,7 @@ export class TankProcessRepository {
       include: {
         tank: { select: { id: true, tankNo: true } },
         processTemplate: true,
-        _count: { select: { checklistResults: true, findings: true, inspectionRequests: true } },
+        _count: { select: { findings: true, inspectionRequests: true } },
       },
     });
   }
@@ -55,28 +55,18 @@ export class TankProcessRepository {
     return pgsql.tankProcess.update({ where: { id }, data });
   }
 
-  // Hard delete — TankProcess has no deletedAt column. ChecklistResult cascades;
+  // Hard delete — TankProcess has no deletedAt column.
   // Finding/InspectionRequest/TestRecord/DailyReport only SetNull their tankProcessId,
   // so the service must guard against removing a process those already reference.
   static async delete(id: string) {
     return pgsql.tankProcess.delete({ where: { id } });
   }
 
-  static async getChecklistSummary(tankProcessId: string) {
-    return pgsql.checklistResult.findMany({
-      where: { tankProcessId },
-      include: {
-        criteria: { select: { id: true, code: true, name: true, severity: true, isRequired: true } },
-      },
-      orderBy: [{ criteria: { isRequired: "desc" } }],
-    });
-  }
-
   static async getDependencies(processTemplateId: string) {
     return pgsql.processDependency.findMany({
       where: { processTemplateId },
       include: {
-        requiredProcessTemplate: { select: { id: true, code: true, name: true } },
+        requiredProcessTemplate: { select: { id: true, name: true } },
       },
     });
   }

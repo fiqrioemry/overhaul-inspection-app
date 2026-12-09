@@ -11,7 +11,7 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { Hono, Context } from "hono";
 import { pgsql } from "@/lib/database";
-import { ProcessStatusEnum, ProcessType, ChecklistSourceEnum, RoleEnum } from "generated/prisma";
+import { ProcessStatusEnum, ProcessType, RoleEnum } from "generated/prisma";
 import { TankProcessService, DIRECT_COMPLETE_ELIGIBLE_STATUSES } from "@/modules/tank-processes/tank-process.service";
 import { TankProcessController } from "@/modules/tank-processes/tank-process.controller";
 import { requirePermission } from "@/middlewares/permission.middleware";
@@ -33,9 +33,6 @@ function buildTestApp(role: RoleEnum) {
   app.onError(errorHandler);
   return app;
 }
-
-const TEST_TEMPLATE_CODE = "TEST-DIRECT-COMPLETE";
-const TEST_TEMPLATE_CODE_2 = "TEST-DIRECT-COMPLETE-2";
 
 const tankIds: string[] = [];
 let templateId: string;
@@ -75,24 +72,20 @@ beforeAll(async () => {
   });
   actorUserId = user.id;
 
-  const template = await pgsql.processTemplate.upsert({
-    where: { code: TEST_TEMPLATE_CODE },
-    update: {},
-    create: { code: TEST_TEMPLATE_CODE, name: "Direct Complete Test Template", type: ProcessType.WORK, sequenceOrder: 999 },
+  const template = await pgsql.processTemplate.create({
+    data: { name: `Direct Complete Test Template ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: 999 },
   });
   templateId = template.id;
 
   // Second template so a tank can hold two processes (@@unique([tankId, processTemplateId])).
-  const template2 = await pgsql.processTemplate.upsert({
-    where: { code: TEST_TEMPLATE_CODE_2 },
-    update: {},
-    create: { code: TEST_TEMPLATE_CODE_2, name: "Direct Complete Test Template 2", type: ProcessType.WORK, sequenceOrder: 1000 },
+  const template2 = await pgsql.processTemplate.create({
+    data: { name: `Direct Complete Test Template 2 ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: 1000 },
   });
   secondTemplateId = template2.id;
 });
 
 afterAll(async () => {
-  await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } }); // cascades TankProcess -> ChecklistResult
+  await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } }); // cascades TankProcess
   await pgsql.user.delete({ where: { id: actorUserId } }).catch(() => {}); // cascades activity logs
   await pgsql.processTemplate.delete({ where: { id: templateId } }).catch(() => {});
   await pgsql.processTemplate.delete({ where: { id: secondTemplateId } }).catch(() => {});
@@ -150,23 +143,17 @@ describe("TankProcessService.completeDirect", () => {
     expect(updated.finishDate!.getTime()).not.toBe(existingStart.getTime());
   });
 
-  test("succeeds with incomplete required checklist items, which remain unchanged (cases 5, 6)", async () => {
+  test("succeeds while a blocking finding is still open, which stays open (cases 5, 6)", async () => {
     const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
-    const checklist = await pgsql.checklistResult.create({
-      data: {
-        tankProcessId: process.id,
-        source: ChecklistSourceEnum.CUSTOM,
-        customName: "Incomplete custom item",
-        isRequired: true,
-        // status defaults to NOT_CHECKED
-      },
+    const finding = await pgsql.finding.create({
+      data: { tankId: process.tankId, tankProcessId: process.id, findingNo: `TEST-FND-${crypto.randomUUID()}`, title: "Open blocking finding", isBlocking: true },
     });
 
     const updated = await TankProcessService.completeDirect(process.id);
     expect(updated.status).toBe(ProcessStatusEnum.COMPLETED);
 
-    const refreshedChecklist = await pgsql.checklistResult.findUniqueOrThrow({ where: { id: checklist.id } });
-    expect(refreshedChecklist.status).toBe("NOT_CHECKED");
+    const refreshed = await pgsql.finding.findUniqueOrThrow({ where: { id: finding.id } });
+    expect(refreshed.status).toBe("OPEN");
   });
 
   test("retrying an already-COMPLETED process is idempotent and does not overwrite completedAt (case 11)", async () => {
@@ -185,6 +172,28 @@ describe("TankProcessService.completeDirect", () => {
 
   test("missing process throws a 404-style HTTPException (case 10)", async () => {
     await expect(TankProcessService.completeDirect("does-not-exist")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("TankProcessService.updateStatus — guarded completion", () => {
+  test("IN_PROGRESS -> COMPLETED succeeds with no other requirement", async () => {
+    const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
+
+    const updated = await TankProcessService.updateStatus(process.id, { status: ProcessStatusEnum.COMPLETED });
+
+    expect(updated.status).toBe(ProcessStatusEnum.COMPLETED);
+    expect(updated.finishDate).not.toBeNull();
+  });
+
+  test("an open blocking finding blocks completion with 422", async () => {
+    const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
+    await pgsql.finding.create({
+      data: { tankId: process.tankId, tankProcessId: process.id, findingNo: `TEST-FND-${crypto.randomUUID()}`, title: "Blocking", isBlocking: true },
+    });
+
+    await expect(TankProcessService.updateStatus(process.id, { status: ProcessStatusEnum.COMPLETED })).rejects.toMatchObject({ status: 422 });
+
+    expect((await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } })).status).toBe(ProcessStatusEnum.IN_PROGRESS);
   });
 });
 

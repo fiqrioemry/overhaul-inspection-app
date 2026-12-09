@@ -17,7 +17,7 @@ const templateIds: string[] = [];
 
 async function createTemplate(sequenceOrder: number) {
   const template = await pgsql.processTemplate.create({
-    data: { code: `TEST-PROGRESS-${crypto.randomUUID()}`, name: `Progress Template ${sequenceOrder}`, type: ProcessType.WORK, sequenceOrder },
+    data: { name: `Progress Template ${sequenceOrder} ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder },
   });
   templateIds.push(template.id);
   return template.id;

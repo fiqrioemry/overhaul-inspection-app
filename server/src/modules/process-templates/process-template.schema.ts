@@ -2,7 +2,6 @@ import { z } from "zod";
 import { ProcessType, ProcessStatusEnum } from "generated/prisma";
 
 export const createProcessTemplateRequest = z.object({
-  code: z.string().min(1).max(50),
   name: z.string().min(2).max(300),
   type: z.nativeEnum(ProcessType),
   sequenceOrder: z.number().int().positive(),
@@ -12,7 +11,6 @@ export const createProcessTemplateRequest = z.object({
 });
 
 export const updateProcessTemplateRequest = z.object({
-  code: z.string().min(1).max(50).optional(),
   name: z.string().min(2).max(300).optional(),
   type: z.nativeEnum(ProcessType).optional(),
   sequenceOrder: z.number().int().positive().optional(),
@@ -30,7 +28,7 @@ export const listProcessTemplatesQuery = z.object({
     .string()
     .optional()
     .transform((v) => (v === "true" ? true : v === "false" ? false : undefined)),
-  orderBy: z.enum(["code", "name", "type", "sequenceOrder", "createdAt"]).default("sequenceOrder"),
+  orderBy: z.enum(["name", "type", "sequenceOrder", "createdAt"]).default("sequenceOrder"),
   sortBy: z.enum(["asc", "desc"]).default("asc"),
 });
 

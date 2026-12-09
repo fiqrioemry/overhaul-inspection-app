@@ -39,7 +39,7 @@ async function createTank(options: {
 
   for (const [index, status] of (options.processes ?? []).entries()) {
     const template = await pgsql.processTemplate.create({
-      data: { code: `TEST-DASH-TPL-${crypto.randomUUID()}`, name: `Dash Template ${index}`, type: ProcessType.WORK, sequenceOrder: index + 1 },
+      data: { name: `Dash Template ${index} ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: index + 1 },
     });
     createdTemplateIds.push(template.id);
     await pgsql.tankProcess.create({

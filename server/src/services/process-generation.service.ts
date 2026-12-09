@@ -1,4 +1,4 @@
-import { Prisma, ProcessStatusEnum, ChecklistStatusEnum } from "generated/prisma";
+import { Prisma, ProcessStatusEnum } from "generated/prisma";
 
 /**
  * Whether a template belongs to the default generated set. A template with an
@@ -11,7 +11,7 @@ function isDefaultTemplate(applicabilityRule: string | null): boolean {
 
 export class ProcessGenerationService {
   /**
-   * Generate TankProcess rows (and their default checklist results) for a tank.
+   * Generate TankProcess rows for a tank.
    * Idempotent: templates already present on the tank are skipped.
    *
    * - templateIds omitted/empty → generate every template without an applicabilityRule.
@@ -29,7 +29,6 @@ export class ProcessGenerationService {
     const templates = await tx.processTemplate.findMany({
       where: { isActive: true, deletedAt: null },
       orderBy: { sequenceOrder: "asc" },
-      include: { processCriteria: { include: { criteria: true } } },
     });
 
     const selectedIds = templateIds && templateIds.length > 0 ? new Set(templateIds) : null;
@@ -47,7 +46,7 @@ export class ProcessGenerationService {
     for (const template of targetTemplates) {
       if (existingTemplateIds.has(template.id)) continue;
 
-      const tankProcess = await tx.tankProcess.create({
+      await tx.tankProcess.create({
         data: {
           tankId,
           processTemplateId: template.id,
@@ -58,16 +57,6 @@ export class ProcessGenerationService {
         },
       });
 
-      if (template.processCriteria.length > 0) {
-        await tx.checklistResult.createMany({
-          data: template.processCriteria.map((pc) => ({
-            tankProcessId: tankProcess.id,
-            criteriaId: pc.criteriaId,
-            status: ChecklistStatusEnum.NOT_CHECKED,
-          })),
-          skipDuplicates: true,
-        });
-      }
       created++;
     }
 

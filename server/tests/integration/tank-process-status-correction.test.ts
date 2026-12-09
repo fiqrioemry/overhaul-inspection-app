@@ -16,7 +16,7 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { Hono, Context } from "hono";
 import { pgsql } from "@/lib/database";
-import { ProcessStatusEnum, ProcessType, ChecklistSourceEnum, ChecklistStatusEnum, RoleEnum } from "generated/prisma";
+import { ProcessStatusEnum, ProcessType, RoleEnum } from "generated/prisma";
 import { TankProcessService, resolveCorrectedTimestamps } from "@/modules/tank-processes/tank-process.service";
 import { TankProcessController } from "@/modules/tank-processes/tank-process.controller";
 import { requirePermission } from "@/middlewares/permission.middleware";
@@ -37,9 +37,6 @@ function buildTestApp(role: RoleEnum, userId: string) {
   app.onError(errorHandler);
   return app;
 }
-
-const TEST_TEMPLATE_CODE = "TEST-STATUS-CORRECTION";
-const TEST_TEMPLATE_CODE_2 = "TEST-STATUS-CORRECTION-2";
 
 const tankIds: string[] = [];
 let templateId: string;
@@ -93,18 +90,14 @@ beforeAll(async () => {
   });
   actorUserId = user.id;
 
-  const template = await pgsql.processTemplate.upsert({
-    where: { code: TEST_TEMPLATE_CODE },
-    update: {},
-    create: { code: TEST_TEMPLATE_CODE, name: "Status Correction Test Template", type: ProcessType.WORK, sequenceOrder: 998 },
+  const template = await pgsql.processTemplate.create({
+    data: { name: `Status Correction Test Template ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: 998 },
   });
   templateId = template.id;
 
   // Second template so a tank can hold two processes (@@unique([tankId, processTemplateId])).
-  const template2 = await pgsql.processTemplate.upsert({
-    where: { code: TEST_TEMPLATE_CODE_2 },
-    update: {},
-    create: { code: TEST_TEMPLATE_CODE_2, name: "Status Correction Test Template 2", type: ProcessType.WORK, sequenceOrder: 999 },
+  const template2 = await pgsql.processTemplate.create({
+    data: { name: `Status Correction Test Template 2 ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder: 999 },
   });
   templateId2 = template2.id;
 });
@@ -162,32 +155,6 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
     expect(updated.status).toBe(ProcessStatusEnum.IN_PROGRESS);
     expect(updated.startDate!.getTime()).toBe(existingStart.getTime());
     expect(updated.finishDate).toBeNull();
-  });
-
-  test("reopening a completed process leaves its checklist results untouched (case 4)", async () => {
-    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
-    const passed = await pgsql.checklistResult.create({
-      data: {
-        tankProcessId: process.id,
-        source: ChecklistSourceEnum.CUSTOM,
-        customName: "Already passed item",
-        isRequired: true,
-        status: ChecklistStatusEnum.PASSED,
-        checkedAt: new Date("2026-03-01T08:00:00Z"),
-      },
-    });
-    const unchecked = await pgsql.checklistResult.create({
-      data: { tankProcessId: process.id, source: ChecklistSourceEnum.CUSTOM, customName: "Never checked item", isRequired: true },
-    });
-
-    await correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED);
-
-    const refreshedPassed = await pgsql.checklistResult.findUniqueOrThrow({ where: { id: passed.id } });
-    const refreshedUnchecked = await pgsql.checklistResult.findUniqueOrThrow({ where: { id: unchecked.id } });
-    expect(refreshedPassed.status).toBe(ChecklistStatusEnum.PASSED);
-    expect(refreshedPassed.checkedAt!.getTime()).toBe(new Date("2026-03-01T08:00:00Z").getTime());
-    expect(refreshedUnchecked.status).toBe(ChecklistStatusEnum.NOT_CHECKED);
-    expect(await pgsql.checklistResult.count({ where: { tankProcessId: process.id } })).toBe(2);
   });
 
   test("IN_PROGRESS -> NOT_STARTED clears startDate and finishDate (case 5)", async () => {

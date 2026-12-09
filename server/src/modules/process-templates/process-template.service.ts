@@ -14,10 +14,6 @@ import type { ProcessTemplateItem, ProcessTemplateListResult } from "./process-t
 
 export class ProcessTemplateService {
   static async createTemplate(request: CreateProcessTemplateRequest) {
-    const existing = await ProcessTemplateRepository.findByCode(request.code);
-    if (existing) {
-      throw new HTTPException(409, { message: "Process template with this code already exists", cause: "PROCESS_CODE_EXISTS" });
-    }
     return ProcessTemplateRepository.create(request);
   }
 
@@ -27,7 +23,6 @@ export class ProcessTemplateService {
 
     const data: ProcessTemplateItem[] = templates.map((t) => ({
       id: t.id,
-      code: t.code,
       name: t.name,
       type: t.type,
       sequenceOrder: t.sequenceOrder,
@@ -63,12 +58,6 @@ export class ProcessTemplateService {
     const template = await ProcessTemplateRepository.findById(id);
     if (!template) {
       throw new HTTPException(404, { message: "Process template not found", cause: "PROCESS_TEMPLATE_NOT_FOUND" });
-    }
-    if (request.code && request.code !== template.code) {
-      const existing = await ProcessTemplateRepository.findByCode(request.code);
-      if (existing) {
-        throw new HTTPException(409, { message: "Process template with this code already exists", cause: "PROCESS_CODE_EXISTS" });
-      }
     }
     return ProcessTemplateRepository.update(id, request);
   }

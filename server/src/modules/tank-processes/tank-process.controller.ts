@@ -1,7 +1,6 @@
 import { Context } from "hono";
 import { responseOK } from "@/utils/response";
 import { EligibilityService } from "@/services/eligibility.service";
-import { ChecklistResultService } from "@/modules/checklist-results/checklist-result.service";
 import { TankProcessService } from "./tank-process.service";
 import { updateProcessStatusRequest, updateProcessDatesRequest, correctProcessStatusRequest } from "./tank-process.schema";
 import { tankProcessSuccessMessage } from "@/config/constant/tank-process.constant";
@@ -51,12 +50,6 @@ export class TankProcessController {
     const id = c.req.param("id");
     const result = await EligibilityService.checkEligibility(id);
     return responseOK(c, tankProcessSuccessMessage.GET_ELIGIBILITY, result);
-  }
-
-  static async getChecklist(c: Context) {
-    const id = c.req.param("id");
-    const items = await ChecklistResultService.getChecklistByProcess(id);
-    return responseOK(c, tankProcessSuccessMessage.GET_CHECKLIST, items);
   }
 
   static async deleteProcess(c: Context) {

@@ -1,8 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { pgsql } from "@/lib/database";
-import { Prisma, ProcessStatusEnum, FindingStatusEnum, ChecklistStatusEnum, ChecklistSourceEnum } from "generated/prisma";
+import { Prisma, ProcessStatusEnum, FindingStatusEnum } from "generated/prisma";
 import { TankProcessRepository } from "./tank-process.repository";
-import { ChecklistResultRepository } from "@/modules/checklist-results/checklist-result.repository";
 import { UserRepository } from "@/modules/users/user.repository";
 import { tankProcessAction, tankProcessErrorMessage } from "@/config/constant/tank-process.constant";
 import { UpdateProcessStatusRequest, UpdateProcessDatesRequest, CorrectProcessStatusRequest } from "./tank-process.schema";
@@ -14,7 +13,7 @@ const ALLOWED_STATUS_TRANSITIONS: Partial<Record<ProcessStatusEnum, ProcessStatu
 };
 
 // Statuses that may skip the normal guarded completion and complete a process directly.
-// This is an intentional bypass (checklist/finding requirements are NOT re-validated
+// This is an intentional bypass (the blocking-finding requirement is NOT re-validated
 // here) — it exists only for the "Mark as Completed" shortcut and must never be widened to
 // include a status the normal ALLOWED_STATUS_TRANSITIONS flow wouldn't eventually allow.
 export const DIRECT_COMPLETE_ELIGIBLE_STATUSES: ProcessStatusEnum[] = [ProcessStatusEnum.NOT_STARTED, ProcessStatusEnum.IN_PROGRESS];
@@ -58,19 +57,6 @@ async function countBlockingFindings(tankProcessId: string) {
   });
 }
 
-async function countUncheckedRequired(tankProcessId: string) {
-  return pgsql.checklistResult.count({
-    where: {
-      tankProcessId,
-      status: ChecklistStatusEnum.NOT_CHECKED,
-      OR: [
-        { source: ChecklistSourceEnum.TEMPLATE, criteria: { isRequired: true } },
-        { source: ChecklistSourceEnum.CUSTOM, isRequired: true },
-      ],
-    },
-  });
-}
-
 export class TankProcessService {
   static async getProcessById(id: string) {
     const process = await TankProcessRepository.findById(id);
@@ -94,15 +80,8 @@ export class TankProcessService {
       });
     }
 
-    // Guards for COMPLETED: all required checklists passed + no blocking findings
+    // Guard for COMPLETED: no blocking findings
     if (data.status === ProcessStatusEnum.COMPLETED) {
-      const unchecked = await countUncheckedRequired(id);
-      if (unchecked > 0) {
-        throw new HTTPException(422, {
-          message: `Cannot complete process: ${unchecked} required checklist item(s) are still NOT_CHECKED.`,
-          cause: "UNCHECKED_REQUIRED_CHECKLISTS",
-        });
-      }
       const blocking = await countBlockingFindings(id);
       if (blocking > 0) {
         throw new HTTPException(422, {
@@ -122,8 +101,8 @@ export class TankProcessService {
   }
 
   // Direct-completion shortcut: transitions NOT_STARTED / IN_PROGRESS
-  // straight to COMPLETED in one operation, bypassing checklist and blocking-finding validation.
-  // Unlike updateStatus, this intentionally does NOT call countUncheckedRequired/countBlockingFindings.
+  // straight to COMPLETED in one operation, bypassing blocking-finding validation.
+  // Unlike updateStatus, this intentionally does NOT call countBlockingFindings.
   static async completeDirect(id: string) {
     const process = await TankProcessRepository.findById(id);
     if (!process) {
@@ -155,11 +134,11 @@ export class TankProcessService {
    * Manual status correction for one tank process — an administrative repair for a status that
    * was recorded wrongly, not a workflow step. It intentionally allows any transition between
    * the workflow statuses, including backwards ones such as COMPLETED -> IN_PROGRESS, and
-   * therefore skips the checklist / blocking-finding / dependency guards that updateStatus
+   * therefore skips the blocking-finding / dependency guards that updateStatus
    * enforces. Those guards remain in force for the normal workflow.
    *
    * Scope is deliberately narrow: this touches the selected process row and nothing else.
-   * Checklist results, findings and sibling processes are all left as they are.
+   * Findings and sibling processes are all left as they are.
    */
   static async correctStatusManually(tankId: string, processId: string, data: CorrectProcessStatusRequest, actorUserId: string) {
     const process = await TankProcessRepository.findByIdWithOwner(processId);
@@ -245,9 +224,7 @@ export class TankProcessService {
   }
 
   // Removes a mistakenly-added process from a tank's workflow. Only allowed while the
-  // process is still NOT_STARTED — checklist items can only be checked once IN_PROGRESS
-  // (see ChecklistResultService), so NOT_STARTED guarantees no checklist work exists yet.
-  // Findings/inspection requests/test records/daily reports are additionally checked
+  // process is still NOT_STARTED. Findings/inspection requests/test records/daily reports are additionally checked
   // directly since those only SetNull on delete (they would otherwise be silently orphaned).
   static async deleteProcess(id: string) {
     const process = await TankProcessRepository.findById(id);

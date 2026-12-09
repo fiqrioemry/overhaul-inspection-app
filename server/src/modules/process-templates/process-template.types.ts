@@ -9,7 +9,6 @@ export interface PaginationMeta {
 
 export interface ProcessTemplateItem {
   id: string;
-  code: string;
   name: string;
   type: string;
   sequenceOrder: number;
@@ -41,7 +40,7 @@ export interface ProcessDependencyItem {
   applicabilityRule: string | null;
   createdAt: Date;
   updatedAt: Date;
-  requiredProcessTemplate: { id: string; code: string; name: string; type: string; sequenceOrder: number };
+  requiredProcessTemplate: { id: string; name: string; type: string; sequenceOrder: number };
 }
 
 export interface ProcessTemplateDetail extends ProcessTemplateItem {
