@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
+import SectionHeader from "@/components/common/SectionHeader";
 import PermissionGate from "@/components/common/PermissionGate";
 import InlineAutoSaveField from "@/components/fields/InlineAutoSaveField";
 import InlineRichTextField from "@/components/fields/InlineRichTextField";
@@ -23,6 +24,9 @@ const SHOW_ALL_LIMIT = 100;
 const MAX_ATTACHMENTS = 20;
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// Column layout shared by the header and every row (see ProgressRow).
+const ROW_COLS = "grid-cols-[1fr_auto] gap-x-4 gap-y-1 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_5.5rem]";
 
 // updatedAt is set when a report is created, so "edited" means it moved noticeably past createdAt.
 function wasEdited(report: DailyReportSummary): boolean {
@@ -62,13 +66,16 @@ function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
     if (files.length > 0) addPhotos.mutate({ id: report.id, files });
   }
 
+  // One grid for both sizes. Narrow screens: date + actions on the first line, then the two
+  // text fields full width (order-* moves the actions up); from md: date | description | remarks | actions.
   return (
-    <tr className="align-top hover:bg-muted/20">
-      <td className="whitespace-nowrap px-4 py-2.5 text-xs">
+    <div className={`grid ${ROW_COLS} items-start py-3 hover:bg-muted/30`}>
+      <div className="order-1 text-xs md:order-1">
         <div className="font-medium">{format(new Date(report.reportDate), "dd MMM yyyy")}</div>
         {wasEdited(report) && <div className="text-muted-foreground">Updated {format(new Date(report.updatedAt), "dd MMM yyyy, HH:mm")}</div>}
-      </td>
-      <td className="min-w-72 px-2 py-1.5">
+      </div>
+      <div className="order-3 col-span-2 min-w-0 md:order-2 md:col-span-1">
+        <span className="mb-0.5 block px-2.5 text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Description</span>
         <InlineRichTextField
           ariaLabel="Description"
           value={report.description}
@@ -76,8 +83,9 @@ function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
           readOnly={!canEdit}
           onSave={(description) => inlineUpdate.mutateAsync({ id: report.id, data: { description } })}
         />
-      </td>
-      <td className="min-w-64 px-2 py-1.5">
+      </div>
+      <div className="order-4 col-span-2 min-w-0 md:order-3 md:col-span-1">
+        <span className="mb-0.5 block px-2.5 text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Remarks</span>
         <InlineAutoSaveField
           ariaLabel="Remarks"
           multiline
@@ -86,29 +94,27 @@ function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
           readOnly={!canEdit}
           onSave={(text) => inlineUpdate.mutateAsync({ id: report.id, data: { remarks: plainTextToHtml(text) } })}
         />
-      </td>
-      <td className="px-4 py-2">
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon-sm" onClick={() => onViewPhotos(report)} title={`View photos (${report.attachmentCount})`} aria-label={`View ${report.attachmentCount} photo(s)`}>
-            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-            {report.attachmentCount > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{report.attachmentCount}</span>}
+      </div>
+      <div className="order-2 flex items-center justify-end gap-1 md:order-4">
+        <Button variant="ghost" size="icon-sm" onClick={() => onViewPhotos(report)} title={`View photos (${report.attachmentCount})`} aria-label={`View ${report.attachmentCount} photo(s)`}>
+          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+          {report.attachmentCount > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{report.attachmentCount}</span>}
+        </Button>
+        <PermissionGate permission={PERMISSIONS.DAILY_REPORT_UPDATE}>
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleFilesPicked} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={addPhotos.isPending || report.attachmentCount >= MAX_ATTACHMENTS}
+            title="Add photos"
+            aria-label="Add photos"
+          >
+            {addPhotos.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5 text-muted-foreground" />}
           </Button>
-          <PermissionGate permission={PERMISSIONS.DAILY_REPORT_UPDATE}>
-            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleFilesPicked} />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={addPhotos.isPending || report.attachmentCount >= MAX_ATTACHMENTS}
-              title="Add photos"
-              aria-label="Add photos"
-            >
-              {addPhotos.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5 text-muted-foreground" />}
-            </Button>
-          </PermissionGate>
-        </div>
-      </td>
-    </tr>
+        </PermissionGate>
+      </div>
+    </div>
   );
 }
 
@@ -138,43 +144,39 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
   const photosReport = photosFor ? (items.find((r) => r.id === photosFor.id) ?? photosFor) : null;
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">Last Progress</h2>
-          <p className="text-xs text-muted-foreground">{total > 0 ? `Showing ${items.length} of ${total} daily report${total === 1 ? "" : "s"}` : "Daily reports of this tank"}</p>
-        </div>
-        <PermissionGate permission={PERMISSIONS.DAILY_REPORT_CREATE}>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add Progress
-          </Button>
-        </PermissionGate>
-      </div>
+    <section className="space-y-3 border-t pt-6">
+      <SectionHeader
+        title="Last Progress"
+        description={total > 0 ? `Showing ${items.length} of ${total} daily report${total === 1 ? "" : "s"}` : undefined}
+        action={
+          <PermissionGate permission={PERMISSIONS.DAILY_REPORT_CREATE}>
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5" /> Add Progress
+            </Button>
+          </PermissionGate>
+        }
+      />
 
       {isLoading ? (
         <LoadingState />
       ) : isError ? (
         <ErrorState message="Failed to load progress." onRetry={() => refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState title="No progress yet" description="Daily reports added for this tank will show up here." icon={ClipboardList} />
+        <EmptyState compact title="No progress yet" description="Daily reports added for this tank will show up here." icon={ClipboardList} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted/40">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">Date</th>
-                  <th className="px-4 py-3 text-left font-medium">Description</th>
-                  <th className="px-4 py-3 text-left font-medium">Remarks</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {items.map((report) => (
-                  <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} />
-                ))}
-              </tbody>
-            </table>
+          <div className="border-y">
+            <div className={`hidden ${ROW_COLS} gap-x-4 py-2 text-xs uppercase tracking-wide text-muted-foreground md:grid`}>
+              <span>Date</span>
+              <span className="px-2.5">Description</span>
+              <span className="px-2.5">Remarks</span>
+              <span />
+            </div>
+            <div className="divide-y border-t">
+              {items.map((report) => (
+                <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} />
+              ))}
+            </div>
           </div>
 
           {(total > LATEST_COUNT || showAll) && (

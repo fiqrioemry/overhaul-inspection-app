@@ -1,7 +1,7 @@
 // src/pages/TankListPage.tsx
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Container, Plus, Eye, Trash2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Container, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PageHeader from "@/components/common/PageHeader";
@@ -12,7 +12,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Pagination from "@/components/common/Pagination";
 import PermissionGate from "@/components/common/PermissionGate";
-import SheetTabs, { type SheetTab } from "@/components/common/SheetTabs";
+import FilterPills, { type FilterPill } from "@/components/common/FilterPills";
 import { useTanks, useDeleteTank } from "@/features/tanks/tanks.query";
 import type { TankCategory, TankSummary } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
@@ -21,16 +21,14 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
 
 const ALL_CATEGORY = "ALL";
-const GRID_ID = "tank-list-grid";
 
-// One "sheet" per category, plus the combined view.
-const CATEGORY_TABS: SheetTab<TankCategory | typeof ALL_CATEGORY>[] = [{ value: ALL_CATEGORY, label: "All" }, ...TANK_CATEGORY_OPTIONS.map((opt) => ({ value: opt.value as TankCategory, label: opt.label }))];
+type CategoryFilter = TankCategory | typeof ALL_CATEGORY;
 
 export default function TankListPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<TankCategory | typeof ALL_CATEGORY>(ALL_CATEGORY);
+  const [category, setCategory] = useState<CategoryFilter>(ALL_CATEGORY);
   const [deleteTarget, setDeleteTarget] = useState<TankSummary | undefined>();
 
   const debouncedSearch = useDebounce(search, 400);
@@ -40,6 +38,14 @@ export default function TankListPage() {
     search: debouncedSearch,
     category: category === ALL_CATEGORY ? undefined : category,
   });
+  // Per-category counts for the pills, for the current search (page size 1: only meta.total is used).
+  const overhaulCount = useTanks({ page: 1, limit: 1, search: debouncedSearch, category: "OVERHAUL" }).data?.meta.total;
+  const nonOverhaulCount = useTanks({ page: 1, limit: 1, search: debouncedSearch, category: "NON_OVERHAUL" }).data?.meta.total;
+  const countByCategory: Record<TankCategory, number | undefined> = { OVERHAUL: overhaulCount, NON_OVERHAUL: nonOverhaulCount };
+  const categoryPills: FilterPill<CategoryFilter>[] = [
+    { value: ALL_CATEGORY, label: "All", count: overhaulCount !== undefined && nonOverhaulCount !== undefined ? overhaulCount + nonOverhaulCount : undefined },
+    ...TANK_CATEGORY_OPTIONS.map((opt) => ({ value: opt.value as TankCategory, label: opt.label, count: countByCategory[opt.value] })),
+  ];
   const deleteMutation = useDeleteTank();
 
   function handleDelete() {
@@ -47,8 +53,11 @@ export default function TankListPage() {
     deleteMutation.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(undefined) });
   }
 
+  const showCategoryColumn = category === ALL_CATEGORY;
+  const hasSearch = Boolean(debouncedSearch);
+
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
         title="Tanks"
         description="Registered tank assets"
@@ -61,73 +70,94 @@ export default function TankListPage() {
         }
       />
 
-      <div className="flex items-center gap-3">
-        <Input
-          placeholder="Search tank no..."
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          className="max-w-xs"
-        />
-      </div>
-
-      {/* The sheet tabs and the grid read as one spreadsheet: tabs sit on top of the rows. */}
-      <div>
-        <SheetTabs
-          tabs={CATEGORY_TABS}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label="Search tank number"
+            placeholder="Search tank no..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="pl-8"
+          />
+        </div>
+        <FilterPills
+          pills={categoryPills}
           value={category}
           onChange={(v) => {
             setCategory(v);
             setPage(1);
           }}
           ariaLabel="Tank category"
-          controls={GRID_ID}
-          className="rounded-b-lg border border-t"
         />
-        <div id={GRID_ID} role="tabpanel" aria-label="Tanks" className="min-h-48 overflow-hidden rounded-b-lg border border-t-0">
+      </div>
+
+      <div>
+        <div className="min-h-48 overflow-hidden rounded-lg border">
           {isLoading && <LoadingState />}
           {isError && <ErrorState message="Failed to load tanks." onRetry={() => refetch()} />}
 
           {!isLoading && !isError && (
             <>
               {!data?.items?.length ? (
-                <EmptyState title="No tanks found" description="Create a tank to start the inspection workflow." icon={Container} />
+                <EmptyState
+                  compact
+                  icon={hasSearch ? Search : Container}
+                  title={hasSearch ? "No tanks match your search" : "No tanks found"}
+                  description={hasSearch ? "Check the tank number or clear the search." : "Create a tank to start the inspection workflow."}
+                />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="border-b bg-muted/40">
-                      <tr>
-                        <th className="px-4 py-3 text-left font-medium">Tank No.</th>
-                        <th className="px-4 py-3 text-left font-medium">Location</th>
-                        <th className="px-4 py-3 text-left font-medium">Service</th>
-                        <th className="px-4 py-3 text-left font-medium">Category</th>
-                        <th className="px-4 py-3 text-right font-medium">Actions</th>
+                    <thead>
+                      <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                        <th className="px-4 py-3 font-medium">Tank No.</th>
+                        <th className="hidden px-4 py-3 font-medium md:table-cell">Location</th>
+                        <th className="hidden px-4 py-3 font-medium md:table-cell">Service</th>
+                        {showCategoryColumn && <th className="px-4 py-3 font-medium">Category</th>}
+                        <th className="w-14 px-4 py-3" />
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody className="divide-y border-t">
                       {data.items.map((tank) => {
                         const detailPath = ROUTES.TANK_DETAIL.replace(":tankId", tank.id);
+                        const location = tank.location ? TANK_LOCATION_LABEL[tank.location] : null;
+                        const service = tank.service ? TANK_SERVICE_LABEL[tank.service] : null;
                         return (
-                          <tr key={tank.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => navigate(detailPath)}>
-                            <td className="px-4 py-3 font-mono font-medium">{tank.tankNo}</td>
-                            <td className="px-4 py-3 text-muted-foreground">{tank.location ? TANK_LOCATION_LABEL[tank.location] : "—"}</td>
-                            <td className="px-4 py-3 text-muted-foreground">{tank.service ? TANK_SERVICE_LABEL[tank.service] : "—"}</td>
-                            <td className="px-4 py-3">
-                              <StatusBadge status={tank.category} />
+                          <tr key={tank.id} className="group cursor-pointer hover:bg-muted/40" onClick={() => navigate(detailPath)}>
+                            <td className="px-4 py-3.5">
+                              {/* A real link: keyboard, middle-click and screen readers all work; the row click is a shortcut. */}
+                              <Link to={detailPath} onClick={(e) => e.stopPropagation()} className="rounded font-mono font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                                {tank.tankNo}
+                              </Link>
+                              {/* Narrow screens drop the Location / Service columns; keep them here. */}
+                              {(location || service) && <p className="mt-0.5 text-xs text-muted-foreground md:hidden">{[location, service].filter(Boolean).join(" · ")}</p>}
                             </td>
-                            <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-2">
-                                <Button variant="ghost" size="icon-sm" title="Detail tank" onClick={() => navigate(detailPath)}>
-                                  <Eye />
+                            <td className="hidden px-4 py-3.5 text-muted-foreground md:table-cell">{location ?? "—"}</td>
+                            <td className="hidden px-4 py-3.5 text-muted-foreground md:table-cell">{service ?? "—"}</td>
+                            {showCategoryColumn && (
+                              <td className="px-4 py-3.5">
+                                <StatusBadge status={tank.category} />
+                              </td>
+                            )}
+                            <td className="px-4 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                              {/* Revealed on row hover / keyboard focus on wide screens; always there on touch. */}
+                              <PermissionGate permission={PERMISSIONS.TANK_UPDATE}>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title="Delete tank"
+                                  aria-label={`Delete tank ${tank.tankNo}`}
+                                  className="md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
+                                  onClick={() => setDeleteTarget(tank)}
+                                >
+                                  <Trash2 className="text-destructive" />
                                 </Button>
-                                <PermissionGate permission={PERMISSIONS.TANK_UPDATE}>
-                                  <Button variant="ghost" size="icon-sm" title="Delete tank" onClick={() => setDeleteTarget(tank)}>
-                                    <Trash2 className="text-destructive" />
-                                  </Button>
-                                </PermissionGate>
-                              </div>
+                              </PermissionGate>
                             </td>
                           </tr>
                         );

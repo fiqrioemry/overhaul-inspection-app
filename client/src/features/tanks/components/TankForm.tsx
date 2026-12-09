@@ -11,6 +11,7 @@ import SelectField from "@/components/fields/SelectField";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { createTankSchema, updateTankSchema, TANK_LOCATION_OPTIONS, TANK_SERVICE_OPTIONS, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
 import type { CreateTankFormValues, UpdateTankFormValues } from "@/schemas/tanks.schema";
+import FormSection from "@/components/common/FormSection";
 import TankDocumentSection from "./TankDocumentSection";
 import type { TankDetail, TankExtractResult } from "../tanks.api";
 
@@ -24,6 +25,8 @@ interface TankFormEditProps {
   mode: "edit";
   tank: TankDetail;
   onSubmit: (values: UpdateTankFormValues) => void;
+  /** Leave the form without saving (back to the tank). */
+  onCancel: () => void;
   isPending: boolean;
 }
 
@@ -124,51 +127,70 @@ export default function TankForm(props: TankFormProps) {
   }, [shellCourseCount]);
 
   if (isEdit) {
+    const form = editForm;
     return (
-      <form onSubmit={editForm.handleSubmit(props.onSubmit as (v: UpdateTankFormValues) => void)} className="space-y-4">
-        <ShortTextField control={editForm.control} name="tankNo" label="Tank No." placeholder="e.g. T-01" />
-        <div className="grid grid-cols-2 gap-4">
-          {" "}
-          <div className="grid grid-cols-2 gap-4">
-            <ShortTextField control={editForm.control} name="diameterMm" label="Diameter (mm)" type="text" placeholder="e.g. 18000" />
-            <ShortTextField control={editForm.control} name="heightMm" label="Height (mm)" type="text" placeholder="e.g. 12000" />
+      <form onSubmit={form.handleSubmit(props.onSubmit as (v: UpdateTankFormValues) => void)} className="divide-y border-t">
+        <FormSection title="Identification" description="How this tank is named and classified.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ShortTextField control={form.control} name="tankNo" label="Tank No." placeholder="e.g. T-01" />
+            <SelectField control={form.control} name="category" label="Category" options={[...TANK_CATEGORY_OPTIONS]} placeholder="Select category" />
           </div>
-          <SelectField control={editForm.control} name="location" label="Location" options={[...TANK_LOCATION_OPTIONS]} placeholder="Select location" />
-          <SelectField control={editForm.control} name="service" label="Service / Product" options={[...TANK_SERVICE_OPTIONS]} placeholder="Select service" />
-        </div>
-        <ShortTextField control={editForm.control} name="capacityM3" label="Capacity (m³)" type="text" placeholder="e.g. 5000" />
+        </FormSection>
 
-        <SelectField control={editForm.control} name="category" label="Category" options={[...TANK_CATEGORY_OPTIONS]} placeholder="Select category" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <ShortTextField control={editForm.control} name="qcInspector" label="QC Inspector" placeholder="QC inspector name" />
-          <ShortTextField control={editForm.control} name="contractorName" label="Contractor Name" placeholder="Contractor name" />
-        </div>
+        <FormSection title="Location & service" description="Where the tank is and what it stores.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField control={form.control} name="location" label="Location" options={[...TANK_LOCATION_OPTIONS]} placeholder="Select location" />
+            <SelectField control={form.control} name="service" label="Service / Product" options={[...TANK_SERVICE_OPTIONS]} placeholder="Select service" />
+          </div>
+        </FormSection>
 
-        <div className="space-y-2">
-          <FieldLabel>Shell Courses</FieldLabel>
+        <FormSection title="Dimensions" description="Physical size of the tank.">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <ShortTextField control={form.control} name="capacityM3" label="Capacity (m³)" type="text" inputMode="decimal" placeholder="e.g. 5000" />
+            <ShortTextField control={form.control} name="diameterMm" label="Diameter (mm)" type="text" inputMode="decimal" placeholder="e.g. 18000" />
+            <ShortTextField control={form.control} name="heightMm" label="Height (mm)" type="text" inputMode="decimal" placeholder="e.g. 12000" />
+          </div>
+        </FormSection>
+
+        <FormSection title="Responsible parties" description="Who inspects and who does the work.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ShortTextField control={form.control} name="qcInspector" label="QC Inspector" placeholder="QC inspector name" />
+            <ShortTextField control={form.control} name="contractorName" label="Contractor Name" placeholder="Contractor name" />
+          </div>
+        </FormSection>
+
+        <FormSection title="Shell courses" description="One row per course. Numbers are renumbered on save.">
           {editCourses.fields.length === 0 ? (
             <p className="text-sm text-muted-foreground">No shell courses. Add one below.</p>
           ) : (
-            <div className="rounded-lg border divide-y">
+            <div className="space-y-2">
+              {/* One header for the whole list; narrow screens label each input instead. */}
+              <div className="hidden grid-cols-[3rem_1fr_1fr_1fr_2.5rem] gap-2 px-px text-xs text-muted-foreground md:grid">
+                <span>No.</span>
+                <span>Thickness (mm)</span>
+                <span>Plate Dimension</span>
+                <span>Remarks</span>
+                <span />
+              </div>
               {editCourses.fields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-[3rem_1fr_1fr_1fr_2.5rem] gap-2 p-3 items-end">
+                <div key={field.id} className="grid grid-cols-2 items-end gap-2 border-t pt-2 first:border-t-0 first:pt-0 md:grid-cols-[3rem_1fr_1fr_1fr_2.5rem] md:border-t-0 md:pt-0">
                   <Field>
-                    <FieldLabel className="text-xs">No.</FieldLabel>
-                    <Input type="number" readOnly value={index + 1} className="bg-muted" {...editForm.register(`shellCourses.${index}.courseNo`, { valueAsNumber: true })} />
+                    <FieldLabel className="text-xs md:sr-only">No.</FieldLabel>
+                    <Input type="number" readOnly value={index + 1} className="bg-muted" {...form.register(`shellCourses.${index}.courseNo`, { valueAsNumber: true })} />
                   </Field>
                   <Field>
-                    <FieldLabel className="text-xs">Thickness (mm)</FieldLabel>
-                    <Input type="number" step="0.1" placeholder="0.0" {...editForm.register(`shellCourses.${index}.thicknessMm`, { valueAsNumber: true })} />
+                    <FieldLabel className="text-xs md:sr-only">Thickness (mm)</FieldLabel>
+                    <Input type="number" step="0.1" inputMode="decimal" placeholder="0.0" {...form.register(`shellCourses.${index}.thicknessMm`, { valueAsNumber: true })} />
                   </Field>
                   <Field>
-                    <FieldLabel className="text-xs">Plate Dimension</FieldLabel>
-                    <Input placeholder="e.g. 2000×6000" {...editForm.register(`shellCourses.${index}.plateDimension`)} />
+                    <FieldLabel className="text-xs md:sr-only">Plate Dimension</FieldLabel>
+                    <Input placeholder="e.g. 2000×6000" {...form.register(`shellCourses.${index}.plateDimension`)} />
                   </Field>
                   <Field>
-                    <FieldLabel className="text-xs">Remarks</FieldLabel>
-                    <Input placeholder="Optional" {...editForm.register(`shellCourses.${index}.remarks`)} />
+                    <FieldLabel className="text-xs md:sr-only">Remarks</FieldLabel>
+                    <Input placeholder="Optional" {...form.register(`shellCourses.${index}.remarks`)} />
                   </Field>
-                  <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => editCourses.remove(index)}>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove course ${index + 1}`} className="justify-self-end text-muted-foreground hover:text-destructive" onClick={() => editCourses.remove(index)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -178,11 +200,17 @@ export default function TankForm(props: TankFormProps) {
           <Button type="button" variant="outline" size="sm" onClick={() => editCourses.append({ courseNo: editCourses.fields.length + 1, thicknessMm: 0 })}>
             <Plus className="h-3 w-3" /> Add Course
           </Button>
-        </div>
+        </FormSection>
 
-        <Button type="submit" disabled={props.isPending} className="w-full">
-          {props.isPending ? "Saving..." : "Save Changes"}
-        </Button>
+        {/* Stays at the bottom of the viewport so Save is always in reach on a long form. */}
+        <div className="sticky bottom-0 flex items-center justify-end gap-2 bg-background/95 py-3 backdrop-blur">
+          <Button type="button" variant="outline" onClick={props.onCancel} disabled={props.isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={props.isPending}>
+            {props.isPending ? "Saving..." : "Save Changes"}
+          </Button>
+        </div>
       </form>
     );
   }

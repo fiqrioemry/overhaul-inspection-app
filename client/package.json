@@ -44,7 +44,6 @@
     "react-i18next": "^17.0.8",
     "react-image-crop": "^11.0.10",
     "react-router-dom": "^7.15.1",
-    "root": "tanstack/query",
     "shadcn": "^4.7.0",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",

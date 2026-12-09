@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
+import SectionHeader from "@/components/common/SectionHeader";
 import PermissionGate from "@/components/common/PermissionGate";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import AddProcessDialog from "@/features/tank-processes/components/AddProcessDialog";
@@ -25,27 +26,26 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<TankProcessSummary | null>(null);
 
-  if (isLoading) return <LoadingState />;
-  if (isError) return <ErrorState message="Failed to load processes." onRetry={() => refetch()} />;
-
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">Processes</h2>
-          <p className="text-xs text-muted-foreground">
-            {processes?.length ? `${processes.filter((p) => p.status === "COMPLETED").length} of ${processes.length} completed` : "Workflow of this tank"}
-          </p>
-        </div>
-        <PermissionGate permission={PERMISSIONS.PROCESS_UPDATE}>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add Process
-          </Button>
-        </PermissionGate>
-      </div>
+    <section className="space-y-3 border-t pt-6">
+      <SectionHeader
+        title="Processes"
+        action={
+          <PermissionGate permission={PERMISSIONS.PROCESS_UPDATE}>
+            <Button variant="outline" size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5" /> Add Process
+            </Button>
+          </PermissionGate>
+        }
+      />
 
-      {!processes?.length ? (
+      {isLoading ? (
+        <LoadingState />
+      ) : isError ? (
+        <ErrorState message="Failed to load processes." onRetry={() => refetch()} />
+      ) : !processes?.length ? (
         <EmptyState
+          compact
           title="No processes yet"
           description="This tank has no workflow. Generate the default process list, or add processes one by one."
           icon={Workflow}
@@ -58,21 +58,21 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
           }
         />
       ) : (
-        <div className="rounded-lg border overflow-hidden">
+        <div className="overflow-x-auto border-y">
           <table className="w-full text-sm">
-            <thead className="border-b bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 text-left font-medium">Seq</th>
-                <th className="px-4 py-3 text-left font-medium">Process</th>
-                <th className="px-4 py-3 text-left font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium"></th>
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="w-14 px-2 py-2 font-medium">Seq</th>
+                <th className="px-2 py-2 font-medium">Process</th>
+                <th className="px-2 py-2 font-medium">Status</th>
+                <th className="w-12 px-2 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y">
               {processes.map((proc) => (
-                  <tr key={proc.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-2 text-muted-foreground">{proc.sequenceOrder}</td>
-                    <td className="px-4 py-2 font-medium">
+                  <tr key={proc.id} className="hover:bg-muted/30">
+                    <td className="px-2 py-2 text-muted-foreground tabular-nums">{proc.sequenceOrder}</td>
+                    <td className="px-2 py-2 font-medium">
                       {proc.name}
                       {proc.processTemplate.isOptional && <span className="ml-1 text-xs text-muted-foreground">(optional)</span>}
                     </td>
@@ -80,7 +80,7 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
                       {/* Spreadsheet-style cell: pick a status and it saves by itself shortly after. */}
                       <ProcessStatusSelect tankId={tankId} processId={proc.id} status={proc.status} />
                     </td>
-                    <td className="px-4 py-2">
+                    <td className="px-2 py-2">
                       <div className="flex items-center justify-end gap-2">
                         {proc.status === "NOT_STARTED" && (
                           <PermissionGate permission={PERMISSIONS.PROCESS_DELETE}>
@@ -113,6 +113,6 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
           deleteMutation.mutate(removeTarget.id, { onSuccess: () => setRemoveTarget(null) });
         }}
       />
-    </div>
+    </section>
   );
 }
