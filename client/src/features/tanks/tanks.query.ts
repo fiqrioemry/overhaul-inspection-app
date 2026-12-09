@@ -1,9 +1,9 @@
 // src/features/tanks/tanks.query.ts
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listTanks, getTankById, createTank, updateTank, deleteTank, extractTankDocument, getAvailableProcessTemplates, generateTankProcesses } from "./tanks.api";
+import { listTanks, getTankById, createTank, updateTank, deleteTank, extractTankDocument, getAvailableProcessTemplates, generateTankProcesses, uploadTankDocuments, renameTankDocument, deleteTankDocument } from "./tanks.api";
 import { PROCESS_KEYS } from "@/features/tank-processes/tank-processes.query";
-import type { ListTanksParams, CreateTankPayload, UpdateTankPayload } from "./tanks.api";
+import type { ListTanksParams, CreateTankPayload, UpdateTankPayload, TankDocumentCategory } from "./tanks.api";
 
 export const TANK_KEYS = {
   all: ["tanks"] as const,
@@ -105,6 +105,48 @@ export function useGenerateTankProcesses() {
       queryClient.invalidateQueries({ queryKey: TANK_KEYS.all });
       queryClient.invalidateQueries({ queryKey: PROCESS_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message);
+    },
+  });
+}
+
+// The documents are part of the tank detail, so each change refreshes that one query.
+export function useUploadTankDocuments(tankId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, files }: { category: Exclude<TankDocumentCategory, "OTHER">; files: File[] }) => uploadTankDocuments(tankId, category, files),
+    onSuccess: (documents) => {
+      toast.success(documents.length === 1 ? "1 file uploaded." : `${documents.length} files uploaded.`);
+      queryClient.invalidateQueries({ queryKey: TANK_KEYS.detail(tankId) });
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message);
+    },
+  });
+}
+
+export function useRenameTankDocument(tankId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, name }: { documentId: string; name: string }) => renameTankDocument(tankId, documentId, name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TANK_KEYS.detail(tankId) });
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message);
+    },
+  });
+}
+
+export function useDeleteTankDocument(tankId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => deleteTankDocument(tankId, documentId),
+    onSuccess: () => {
+      toast.success("File deleted.");
+      queryClient.invalidateQueries({ queryKey: TANK_KEYS.detail(tankId) });
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);

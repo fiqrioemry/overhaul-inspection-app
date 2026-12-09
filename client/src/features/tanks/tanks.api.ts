@@ -17,11 +17,19 @@ export interface ShellCourse {
   remarks: string | null;
 }
 
+// OTHER is the files uploaded while creating a tank; the tank page does not list them.
+export type TankDocumentCategory = "SHOP_DRAWING" | "WELDING_MAP" | "RT_MAP" | "OTHER";
+
 export interface TankAttachment {
   id: string;
   fileStorageId: string;
   attachmentUrl: string;
   caption: string | null;
+  category: TankDocumentCategory;
+  /** Display name (editable); falls back to the original upload name. */
+  name: string | null;
+  mimeType: string | null;
+  size: number;
   sortOrder: number;
   createdAt: string;
 }
@@ -198,4 +206,23 @@ export interface GenerateTankProcessesResult {
 export async function generateTankProcesses(tankId: string, processTemplateIds?: string[]): Promise<GenerateTankProcessesResult> {
   const res = await api.post<ResponseSuccess<GenerateTankProcessesResult>>(`/tanks/${tankId}/processes/generate`, { processTemplateIds });
   return res.data.data!;
+}
+
+// Shop Drawing / Welding Map / RT Map files. Listing rides on getTankById (TankDetail.attachments).
+export async function uploadTankDocuments(tankId: string, category: Exclude<TankDocumentCategory, "OTHER">, files: File[]): Promise<TankAttachment[]> {
+  const formData = new FormData();
+  formData.append("category", category);
+  files.forEach((file) => formData.append("documents", file));
+  const res = await api.post<ResponseSuccess<TankAttachment[]>>(`/tanks/${tankId}/documents`, formData);
+  return res.data.data!;
+}
+
+export async function renameTankDocument(tankId: string, documentId: string, name: string): Promise<TankAttachment> {
+  const res = await api.patch<ResponseSuccess<TankAttachment>>(`/tanks/${tankId}/documents/${documentId}`, { name });
+  return res.data.data!;
+}
+
+export async function deleteTankDocument(tankId: string, documentId: string): Promise<ResponseOK> {
+  const res = await api.delete<ResponseOK>(`/tanks/${tankId}/documents/${documentId}`);
+  return res.data;
 }

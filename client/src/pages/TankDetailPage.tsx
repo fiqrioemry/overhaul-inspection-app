@@ -8,12 +8,14 @@ import ErrorState from "@/components/common/ErrorState";
 import StatusBadge from "@/components/common/StatusBadge";
 import PermissionGate from "@/components/common/PermissionGate";
 import TankProcessList from "@/features/tanks/components/TankProcessList";
+import TankDocumentPanel from "@/features/tanks/components/TankDocumentPanel";
 import LastProgressSection from "@/features/daily-reports/components/LastProgressSection";
 import { useTank } from "@/features/tanks/tanks.query";
 import { useTankProcesses } from "@/features/tank-processes/tank-processes.query";
 import type { ShellCourse } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
+import { TANK_DOCUMENT_CATEGORIES } from "@/constants/tank.constant";
 import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL } from "@/schemas/tanks.schema";
 
 // Label above value, so a long value never fights a fixed-width label column.
@@ -136,6 +138,11 @@ export default function TankDetailPage() {
             {shellCoursesOpen && <ShellCoursesTable shellCourses={tank.shellCourses} />}
           </div>
         )}
+
+        {/* Shop Drawing / Welding Map / RT Map. Files uploaded while creating the tank (OTHER) are not listed. */}
+        {TANK_DOCUMENT_CATEGORIES.map(({ category, label }) => (
+          <TankDocumentPanel key={category} tankId={tankId!} category={category} label={label} documents={tank.attachments.filter((a) => a.category === category)} />
+        ))}
       </section>
 
       {/* Last Progress — the tank's latest daily reports, editable in place */}
