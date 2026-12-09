@@ -11,9 +11,6 @@ import {
   CriteriaSeverity,
   ProcessType,
   ProcessStatusEnum,
-  TankLocationEnum,
-  TankServiceEnum,
-  TankCategoryEnum,
   InspectionRequestTypeEnum,
 } from "../generated/prisma";
 import { hashPassword } from "../src/utils/hash";
@@ -251,51 +248,24 @@ const acceptanceCriteriaData = [
 
 // `key` is seed-local only (it links the criteria / dependency maps below); it is not stored.
 const processTemplatesData = [
-  { key: "PT-001", name: "Pembersihan Tangki", type: ProcessType.WORK, sequenceOrder: 1, isOptional: false },
-  { key: "PT-002", name: "Pembongkaran Tangki Existing", type: ProcessType.WORK, sequenceOrder: 2, isOptional: false },
-  { key: "PT-003", name: "Pekerjaan Pondasi", type: ProcessType.WORK, sequenceOrder: 3, isOptional: false },
-  { key: "PT-004", name: "Pemasangan Pelat Dasar (Bottom Plate)", type: ProcessType.WORK, sequenceOrder: 4, isOptional: false },
-  { key: "PT-005", name: "Uji Kebocoran Minyak (Oil Leak Test)", type: ProcessType.TEST, sequenceOrder: 5, isOptional: false },
-  { key: "PT-006", name: "Uji Pneumatik Pelat Dasar (Pneumatic Bottom Test)", type: ProcessType.TEST, sequenceOrder: 6, isOptional: false },
-  { key: "PT-007", name: "Pemasangan dan Pengelasan Shell Plate", type: ProcessType.WORK, sequenceOrder: 7, isOptional: false },
-  { key: "PT-008", name: "Uji Radiografi Shell (Radiography Shell Test)", type: ProcessType.NDT, sequenceOrder: 8, isOptional: false },
-  { key: "PT-009", name: "Uji Pneumatik Reinforcement Pad", type: ProcessType.TEST, sequenceOrder: 9, isOptional: false },
   { key: "PT-010", name: "Hydrotest Shell", type: ProcessType.TEST, sequenceOrder: 10, isOptional: false },
   { key: "PT-011", name: "Hydrotest Steam Coil Pipe", type: ProcessType.TEST, sequenceOrder: 11, isOptional: true, applicabilityRule: "STEAM_COIL" },
   { key: "PT-012", name: "Hydrotest Inlet/Outlet Pipe", type: ProcessType.TEST, sequenceOrder: 12, isOptional: false },
-  { key: "PT-013", name: "Pemasangan dan Pengelasan Roof Plate", type: ProcessType.WORK, sequenceOrder: 13, isOptional: false },
-  { key: "PT-014", name: "Uji Pneumatik Roof (Pneumatic Roof Test)", type: ProcessType.TEST, sequenceOrder: 14, isOptional: false },
   { key: "PT-015", name: "Inspeksi Coating dan Finishing", type: ProcessType.COATING, sequenceOrder: 15, isOptional: false },
   { key: "PT-016", name: "Commissioning dan Serah Terima", type: ProcessType.COMMISSIONING, sequenceOrder: 16, isOptional: false },
 ];
 
-// Criteria to map per process (code -> criteria codes)
+// Criteria to map per process (key -> criteria codes)
 const processCriteriaMappings: Record<string, string[]> = {
-  "PT-004": ["AC-VIS-001", "AC-VIS-002", "AC-VIS-003", "AC-DIM-001", "AC-DIM-002", "AC-DIM-005"],
-  "PT-005": ["AC-TST-001"],
-  "PT-006": ["AC-TST-001"],
-  "PT-007": ["AC-VIS-001", "AC-VIS-002", "AC-VIS-003", "AC-DIM-003", "AC-DIM-004", "AC-DIM-005"],
-  "PT-009": ["AC-TST-001"],
   "PT-010": ["AC-TST-001"],
   "PT-011": ["AC-TST-001"],
   "PT-012": ["AC-TST-001"],
-  "PT-013": ["AC-VIS-001", "AC-VIS-002", "AC-VIS-003"],
-  "PT-014": ["AC-TST-001"],
 };
 
-// Process dependencies: processCode -> [requiredCode]
+// Process dependencies: key -> [required key]. Only between the seeded templates.
 const processDependencies: Record<string, string[]> = {
-  "PT-005": ["PT-004"],
-  "PT-006": ["PT-005"],
-  "PT-007": ["PT-006"],
-  "PT-008": ["PT-007"],
-  "PT-009": ["PT-007"],
-  "PT-010": ["PT-006", "PT-008"],
   "PT-011": ["PT-010"],
   "PT-012": ["PT-010"],
-  "PT-013": ["PT-010"],
-  "PT-014": ["PT-013", "PT-010"],
-  "PT-015": ["PT-014"],
   "PT-016": ["PT-015"],
 };
 
@@ -316,8 +286,7 @@ const inspectionFormTemplatesData: Array<{
     testType: InspectionRequestTypeEnum.PNEUMATIC_BOTTOM_TEST,
     title: "PNEUMATIC BOTTOM TEST CLEARANCE FORM",
     defaultStandardAndCode: "API 650 Sec. 7.2.4.2 / 7.3.3 / 8.6 or approved ITP / approved NDT procedure",
-    acceptanceCriteriaText:
-      "Accepted apabila tidak terdapat bubble formation / indikasi leakage pada area las yang diuji dan tidak terdapat defect visual yang tidak diterima.",
+    acceptanceCriteriaText: "Accepted apabila tidak terdapat bubble formation / indikasi leakage pada area las yang diuji dan tidak terdapat defect visual yang tidak diterima.",
     checklistItems: [
       { label: "Hasil lasan bersih dari slag, spatter, oil, grease, dan kontaminan." },
       { label: "Weld capping / weld profile sudah terpenuhi." },
@@ -332,8 +301,7 @@ const inspectionFormTemplatesData: Array<{
     testType: InspectionRequestTypeEnum.PNEUMATIC_ROOF_TEST,
     title: "PNEUMATIC ROOF TEST CLEARANCE FORM",
     defaultStandardAndCode: "API 650 Sec. 7.3.8 / API 650 Sec. 8.6 or approved ITP / approved test procedure",
-    acceptanceCriteriaText:
-      "Accepted apabila tidak terdapat bubble formation / leakage pada seluruh weld joint yang diuji dan tidak terjadi penurunan tekanan abnormal selama test.",
+    acceptanceCriteriaText: "Accepted apabila tidak terdapat bubble formation / leakage pada seluruh weld joint yang diuji dan tidak terjadi penurunan tekanan abnormal selama test.",
     checklistItems: [
       { label: "Hasil lasan roof bersih dari slag, spatter, oil, grease, dan kontaminan." },
       { label: "Weld capping / weld profile sudah terpenuhi." },
@@ -367,8 +335,7 @@ const inspectionFormTemplatesData: Array<{
     testType: InspectionRequestTypeEnum.HYDROTEST_PIPE,
     title: "HYDROTEST PIPE CLEARANCE FORM",
     defaultStandardAndCode: "ASME B31.3 Sec. 345 or applicable line class / project specification",
-    acceptanceCriteriaText:
-      "Accepted apabila tidak terdapat leakage, tidak terdapat pressure drop abnormal, tidak terdapat deformasi, dan seluruh joint / connection dalam kondisi aman setelah pressure holding.",
+    acceptanceCriteriaText: "Accepted apabila tidak terdapat leakage, tidak terdapat pressure drop abnormal, tidak terdapat deformasi, dan seluruh joint / connection dalam kondisi aman setelah pressure holding.",
     checklistItems: [
       { label: "Hasil lasan bersih dari slag, spatter, oil, grease, dan kontaminan." },
       { label: "Weld capping / weld profile sudah terpenuhi." },
@@ -385,8 +352,7 @@ const inspectionFormTemplatesData: Array<{
     testType: InspectionRequestTypeEnum.PNEUMATIC_REINFORCEMENT_TEST,
     title: "PNEUMATIC REINFORCEMENT PAD TEST CLEARANCE FORM",
     defaultStandardAndCode: "API 650 Sec. 7.3.5",
-    acceptanceCriteriaText:
-      "Accepted apabila tidak terdapat bubble formation / leakage pada weld attachment reinforcement pad selama tekanan ditahan.",
+    acceptanceCriteriaText: "Accepted apabila tidak terdapat bubble formation / leakage pada weld attachment reinforcement pad selama tekanan ditahan.",
     checklistItems: [
       { label: "Telltale hole / weep hole sudah tersedia dan tidak tertutup." },
       { label: "Penetrant test pada nozzle-to-shell weld / repad weld sudah dilaksanakan." },
@@ -417,8 +383,7 @@ const inspectionFormTemplatesData: Array<{
     testType: InspectionRequestTypeEnum.PRE_RADIOGRAPHY_TEST,
     title: "PRE-RADIOGRAPHY VISUAL CLEARANCE FORM",
     defaultStandardAndCode: "API 650 Sec. 8.1 (Visual Examination) / approved welding & NDT procedure",
-    acceptanceCriteriaText:
-      "Accepted apabila hasil visual pengelasan pada seluruh shell course (ring 1 s/d n) memenuhi acceptance criteria dan siap dilanjutkan ke Radiography Test.",
+    acceptanceCriteriaText: "Accepted apabila hasil visual pengelasan pada seluruh shell course (ring 1 s/d n) memenuhi acceptance criteria dan siap dilanjutkan ke Radiography Test.",
     checklistItems: [
       { label: "Seluruh shell course (ring 1 s/d n) telah selesai difabrikasi dan di-assembly." },
       { label: "Hasil lasan vertical & horizontal bersih dari slag, spatter, oil, grease, dan kontaminan." },
@@ -469,9 +434,7 @@ async function main() {
   const companyMap: Record<string, string> = {};
   for (const companyData of companies) {
     const existing = await prisma.company.findFirst({ where: { name: companyData.name, deletedAt: null } });
-    const company = existing
-      ? await prisma.company.update({ where: { id: existing.id }, data: { name: companyData.name } })
-      : await prisma.company.create({ data: companyData });
+    const company = existing ? await prisma.company.update({ where: { id: existing.id }, data: { name: companyData.name } }) : await prisma.company.create({ data: companyData });
     companyMap[company.name] = company.id;
     console.log(`  ✅ ${company.type}: ${company.name}`);
   }
@@ -503,9 +466,7 @@ async function main() {
   for (const doc of referenceDocs) {
     const { refCodes: _, ...docData } = doc as any;
     const existing = await prisma.referenceDocument.findUnique({ where: { code: doc.code } });
-    const created = existing
-      ? await prisma.referenceDocument.update({ where: { id: existing.id }, data: { title: doc.title, status: doc.status } })
-      : await prisma.referenceDocument.create({ data: docData });
+    const created = existing ? await prisma.referenceDocument.update({ where: { id: existing.id }, data: { title: doc.title, status: doc.status } }) : await prisma.referenceDocument.create({ data: docData });
     refDocMap[doc.code] = created.id;
     console.log(`  ✅ [${created.code}] ${created.title}`);
   }
@@ -516,9 +477,7 @@ async function main() {
   for (const ac of acceptanceCriteriaData) {
     const { refCodes, ...criteriaData } = ac;
     const existing = await prisma.acceptanceCriteria.findUnique({ where: { code: ac.code } });
-    const created = existing
-      ? await prisma.acceptanceCriteria.update({ where: { id: existing.id }, data: { name: ac.name, status: ac.status } })
-      : await prisma.acceptanceCriteria.create({ data: criteriaData });
+    const created = existing ? await prisma.acceptanceCriteria.update({ where: { id: existing.id }, data: { name: ac.name, status: ac.status } }) : await prisma.acceptanceCriteria.create({ data: criteriaData });
     criteriaMap[ac.code] = created.id;
 
     for (const refCode of refCodes) {
@@ -541,9 +500,7 @@ async function main() {
   const processMap: Record<string, string> = {};
   for (const { key, ...pt } of processTemplatesData) {
     const existing = await prisma.processTemplate.findFirst({ where: { name: pt.name, deletedAt: null } });
-    const created = existing
-      ? await prisma.processTemplate.update({ where: { id: existing.id }, data: { sequenceOrder: pt.sequenceOrder } })
-      : await prisma.processTemplate.create({ data: pt });
+    const created = existing ? await prisma.processTemplate.update({ where: { id: existing.id }, data: { sequenceOrder: pt.sequenceOrder } }) : await prisma.processTemplate.create({ data: pt });
     processMap[key] = created.id;
     console.log(`  ✅ [${key}] ${created.name}`);
   }
@@ -590,131 +547,6 @@ async function main() {
       }
     }
     console.log(`  ✅ ${processCode} depends on: [${requiredCodes.join(", ")}]`);
-  }
-
-  // ── Batch 3: Tank assets + overhaul workflows ──────────────────────────────────────────
-  console.log("\n🛢️  Seeding tank assets and overhaul workflows...");
-
-  const inspectorUser = await prisma.user.findFirst({ where: { role: RoleEnum.INSPECTOR, deletedAt: null } });
-
-  // Tank = physical asset plus its own overhaul workflow (TankProcess rows); contractor info lives on the tank.
-  const tanksToSeed = [
-    {
-      tankNo: "TK-170",
-      location: TankLocationEnum.SUNGAI_GERONG,
-      capacityM3: 13000,
-      service: TankServiceEnum.AVTUR,
-      diameterMm: 36631,
-      heightMm: 12778,
-      shellCourseCount: 6,
-      category: TankCategoryEnum.OVERHAUL,
-      qcInspector: "QC Inspector Demo",
-      contractorName: "PT Jasa Karya Teknik",
-    },
-    {
-      tankNo: "TK-101",
-      location: TankLocationEnum.PLADJU,
-      capacityM3: 5000,
-      service: TankServiceEnum.SOLAR,
-      diameterMm: 24000,
-      heightMm: 11000,
-      shellCourseCount: 5,
-      category: TankCategoryEnum.OVERHAUL,
-      qcInspector: "QC Inspector Demo",
-      contractorName: "PT Jasa Karya Teknik",
-    },
-    // A10: existing operational tank — only routine monitoring, NO workflow.
-    {
-      tankNo: "A10",
-      location: TankLocationEnum.PLADJU,
-      capacityM3: 8000,
-      service: TankServiceEnum.PERTALITE,
-      diameterMm: 28000,
-      heightMm: 12000,
-      shellCourseCount: 5,
-      category: TankCategoryEnum.NON_OVERHAUL,
-      qcInspector: "QC Inspector Demo",
-      contractorName: "PT Jasa Karya Teknik",
-    },
-  ];
-
-  for (const tankData of tanksToSeed) {
-    // tankNo is globally unique, so match regardless of soft-delete to keep seed idempotent
-    const existingTank = await prisma.tank.findFirst({ where: { tankNo: tankData.tankNo } });
-    if (!existingTank) {
-      await prisma.tank.create({ data: { ...tankData, createdBy: inspectorUser?.id } });
-      console.log(`  ✅ Tank created: ${tankData.tankNo} (${tankData.category})`);
-    } else {
-      await prisma.tank.update({
-        where: { id: existingTank.id },
-        data: {
-          location: tankData.location,
-          capacityM3: tankData.capacityM3,
-          service: tankData.service,
-          category: tankData.category,
-          qcInspector: tankData.qcInspector,
-          contractorName: tankData.contractorName,
-          deletedAt: null,
-        },
-      });
-      console.log(`  ℹ️  Tank updated: ${tankData.tankNo}`);
-    }
-  }
-
-  const tank = await prisma.tank.findFirst({ where: { tankNo: "TK-170", deletedAt: null } });
-  if (!tank) throw new Error("TK-170 not found after seeding");
-
-  // Shell courses (asset spec)
-  const shellCourses = [
-    { courseNo: 1, thicknessMm: 24, plateDimension: "2000x8000 mm" },
-    { courseNo: 2, thicknessMm: 21, plateDimension: "2000x8000 mm" },
-    { courseNo: 3, thicknessMm: 19, plateDimension: "2000x8000 mm" },
-    { courseNo: 4, thicknessMm: 14, plateDimension: "2000x8000 mm" },
-    { courseNo: 5, thicknessMm: 13, plateDimension: "2000x8000 mm" },
-    { courseNo: 6, thicknessMm: 10, plateDimension: "2000x8000 mm" },
-  ];
-
-  for (const sc of shellCourses) {
-    const existing = await prisma.tankShellCourse.findUnique({
-      where: { tankId_courseNo: { tankId: tank.id, courseNo: sc.courseNo } },
-    });
-    if (!existing) {
-      await prisma.tankShellCourse.create({ data: { tankId: tank.id, ...sc } });
-    }
-  }
-  console.log(`  ✅ Shell courses: ${shellCourses.length} courses seeded`);
-
-  // ── Overhaul workflows (each OVERHAUL tank owns its processes directly) ──────
-  const overhaulTankNos = ["TK-170", "TK-101"];
-
-  const activeTemplates = await prisma.processTemplate.findMany({
-    where: { isActive: true, deletedAt: null },
-    orderBy: { sequenceOrder: "asc" },
-  });
-
-  // Rule-bound templates (e.g. STEAM_COIL) are opt-in, matching ProcessGenerationService.
-  const applicableTemplates = activeTemplates.filter((t) => !t.applicabilityRule);
-
-  for (const overhaulTankNo of overhaulTankNos) {
-    const overhaulTank = await prisma.tank.findFirst({ where: { tankNo: overhaulTankNo, deletedAt: null } });
-    if (!overhaulTank) continue;
-
-    for (const template of applicableTemplates) {
-      const existing = await prisma.tankProcess.findUnique({
-        where: { tankId_processTemplateId: { tankId: overhaulTank.id, processTemplateId: template.id } },
-      });
-      if (existing) continue;
-
-      await prisma.tankProcess.create({
-        data: {
-          tankId: overhaulTank.id,
-          processTemplateId: template.id,
-          sequenceOrder: template.sequenceOrder,
-          status: ProcessStatusEnum.NOT_STARTED,
-        },
-      });
-    }
-    console.log(`  ✅ Workflow generated for ${overhaulTankNo}`);
   }
 
   // ── Batch 5: Inspection form templates ───────────────────────────────────────
