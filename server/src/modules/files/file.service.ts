@@ -11,6 +11,9 @@ import { processFile, processImage, processInspectionAttachment, processLogo, ty
 import type { ImageProcessMode } from "@/modules/files/file.types";
 
 const INSPECTION_ATTACHMENT_MODULES = new Set(["DAILY_REPORT", "TEST_RECORD", "INSPECTION_REQUEST", "TANK"]);
+// Drawings and maps are stored byte-for-byte: re-encoding a scan to a 1920px webp (or an avatar
+// crop) would make its fine print unreadable.
+const ORIGINAL_BYTES_MODULES = new Set(["TANK_DOCUMENT"]);
 // Logos keep their original aspect ratio (no square crop).
 const LOGO_MODULES = new Set(["COMPANY_LOGO"]);
 
@@ -27,7 +30,7 @@ export class FileService {
     let mimeType: string;
     let metadata: createFileData["metadata"];
 
-    if (file.type.startsWith("image/")) {
+    if (file.type.startsWith("image/") && !ORIGINAL_BYTES_MODULES.has(module)) {
       if (imageProcessMode === "logo") {
         fileProcessed = await processLogo(file);
         metadata = {

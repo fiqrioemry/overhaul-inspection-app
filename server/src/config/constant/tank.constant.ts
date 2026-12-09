@@ -7,6 +7,9 @@ const tankSuccessMessage = {
   GENERATE_PROCESSES: "Tank processes generated successfully",
   UPDATE_TANK: "Tank updated successfully",
   DELETE_TANK: "Tank deleted successfully",
+  UPLOAD_DOCUMENTS: "Documents uploaded successfully",
+  RENAME_DOCUMENT: "Document renamed successfully",
+  DELETE_DOCUMENT: "Document deleted successfully",
 };
 
 export { tankSuccessMessage };

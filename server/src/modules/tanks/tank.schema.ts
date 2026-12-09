@@ -62,3 +62,23 @@ export const generateTankProcessesRequest = z.object({
     .optional(),
 });
 export type GenerateTankProcessesRequest = z.infer<typeof generateTankProcessesRequest>;
+
+// Document kinds a user can upload to a tank (OTHER is reserved for files from tank creation).
+export const tankDocumentCategory = z.enum(["SHOP_DRAWING", "WELDING_MAP", "RT_MAP"]);
+
+export const uploadTankDocumentsRequest = z.object({
+  category: tankDocumentCategory,
+});
+export type UploadTankDocumentsRequest = z.infer<typeof uploadTankDocumentsRequest>;
+
+export const renameTankDocumentRequest = z.object({
+  // No path separators or control characters: the name is only a label, but it also becomes the
+  // download file name.
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name is required")
+    .max(150)
+    .regex(/^[^\\/\u0000-\u001f]+$/, "Name cannot contain slashes or control characters"),
+});
+export type RenameTankDocumentRequest = z.infer<typeof renameTankDocumentRequest>;

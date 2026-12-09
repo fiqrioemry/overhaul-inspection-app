@@ -1,3 +1,5 @@
+import type { TankDocumentCategory } from "generated/prisma";
+
 export interface PaginationMeta {
   page: number;
   limit: number;
@@ -37,6 +39,12 @@ export interface TankAttachment {
   fileStorageId: string;
   attachmentUrl: string;
   caption: string | null;
+  // SHOP_DRAWING / WELDING_MAP / RT_MAP are listed on the tank page; OTHER is the files uploaded
+  // while creating the tank and stays hidden there.
+  category: TankDocumentCategory;
+  name: string | null;
+  mimeType: string | null;
+  size: number;
   sortOrder: number;
   createdAt: Date;
 }

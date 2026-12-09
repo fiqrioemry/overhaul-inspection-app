@@ -205,6 +205,15 @@ enum TankCategoryEnum {
   NON_OVERHAUL
 }
 
+// What a tank document is. OTHER holds the files uploaded while creating a tank (source material
+// for the AI extraction); the tank page does not list them. A new document kind is one value here.
+enum TankDocumentCategory {
+  SHOP_DRAWING
+  WELDING_MAP
+  RT_MAP
+  OTHER
+}
+
 // ─── Auth Models ─────────────────────────────────────────────────────────────
 
 model User {
@@ -594,9 +603,13 @@ model TankAttachment {
   tankId        String @map("tank_id")
   fileStorageId String @map("file_storage_id")
 
-  attachmentUrl String  @map("attachment_url")
+  attachmentUrl String               @map("attachment_url")
   caption       String?
-  sortOrder     Int     @default(0) @map("sort_order")
+  category      TankDocumentCategory @default(OTHER)
+  // Display name shown in the document list and editable by the user. The storage key and the
+  // original file name (file_storages.meta) never change. Null on files uploaded at tank creation.
+  name          String?
+  sortOrder     Int                  @default(0) @map("sort_order")
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -607,6 +620,7 @@ model TankAttachment {
 
   @@unique([tankId, fileStorageId])
   @@index([tankId])
+  @@index([tankId, category])
   @@index([fileStorageId])
   @@index([deletedAt])
   @@map("tank_attachments")

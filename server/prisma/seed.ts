@@ -1,18 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "../generated/prisma";
 import { PrismaPg } from "@prisma/adapter-pg";
-import {
-  RoleEnum,
-  StatusEnum,
-  CompanyType,
-  DocumentType,
-  MasterDataStatus,
-  AcceptanceType,
-  CriteriaSeverity,
-  ProcessType,
-  ProcessStatusEnum,
-  InspectionRequestTypeEnum,
-} from "../generated/prisma";
+import { RoleEnum, StatusEnum, CompanyType, DocumentType, MasterDataStatus, AcceptanceType, CriteriaSeverity, ProcessType, ProcessStatusEnum, InspectionRequestTypeEnum } from "../generated/prisma";
 import { hashPassword } from "../src/utils/hash";
 
 const adapter = new PrismaPg({
@@ -248,7 +237,6 @@ const acceptanceCriteriaData = [
 
 // `key` is seed-local only (it links the criteria / dependency maps below); it is not stored.
 const processTemplatesData = [
-  { key: "PT-010", name: "Hydrotest Shell", type: ProcessType.TEST, sequenceOrder: 10, isOptional: false },
   { key: "PT-011", name: "Hydrotest Steam Coil Pipe", type: ProcessType.TEST, sequenceOrder: 11, isOptional: true, applicabilityRule: "STEAM_COIL" },
   { key: "PT-012", name: "Hydrotest Inlet/Outlet Pipe", type: ProcessType.TEST, sequenceOrder: 12, isOptional: false },
   { key: "PT-015", name: "Inspeksi Coating dan Finishing", type: ProcessType.COATING, sequenceOrder: 15, isOptional: false },
@@ -257,15 +245,12 @@ const processTemplatesData = [
 
 // Criteria to map per process (key -> criteria codes)
 const processCriteriaMappings: Record<string, string[]> = {
-  "PT-010": ["AC-TST-001"],
   "PT-011": ["AC-TST-001"],
   "PT-012": ["AC-TST-001"],
 };
 
 // Process dependencies: key -> [required key]. Only between the seeded templates.
 const processDependencies: Record<string, string[]> = {
-  "PT-011": ["PT-010"],
-  "PT-012": ["PT-010"],
   "PT-016": ["PT-015"],
 };
 

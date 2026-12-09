@@ -1,5 +1,6 @@
 import { pgsql } from "@/lib/database";
 import { Prisma, TankCategoryEnum } from "generated/prisma";
+import { flattenTankAttachment, tankAttachmentSelect } from "./tank-attachment.repository";
 
 export class TankRepository {
   static async create(data: Prisma.TankCreateInput) {
@@ -7,7 +8,7 @@ export class TankRepository {
   }
 
   static async findById(id: string) {
-    return pgsql.tank.findFirst({
+    const tank = await pgsql.tank.findFirst({
       where: { id, deletedAt: null },
       include: {
         createdByUser: { select: { id: true, name: true } },
@@ -15,11 +16,12 @@ export class TankRepository {
         attachments: {
           where: { deletedAt: null },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-          select: { id: true, fileStorageId: true, attachmentUrl: true, caption: true, sortOrder: true, createdAt: true },
+          select: tankAttachmentSelect,
         },
         _count: { select: { processes: true, dailyReports: true } },
       },
     });
+    return tank && { ...tank, attachments: tank.attachments.map(flattenTankAttachment) };
   }
 
   // Finds an ACTIVE tank (deleted_at IS NULL) with the given tank_no. Soft-deleted tanks are

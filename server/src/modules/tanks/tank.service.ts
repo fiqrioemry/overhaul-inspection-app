@@ -4,6 +4,7 @@ import { Prisma, TankCategoryEnum } from "generated/prisma";
 import { pgsql } from "@/lib/database";
 import { TankRepository } from "./tank.repository";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
+import { assertAllowedDocumentFile } from "./tank-document.rules";
 import { FileService } from "@/modules/files/file.service";
 import { ProcessGenerationService } from "@/services/process-generation.service";
 import { withProcessRef } from "@/modules/tank-processes/process-ref";
@@ -12,16 +13,6 @@ import type { TankListItem, TankListResult } from "./tank.types";
 
 const MAX_ATTACHMENTS = 10;
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
-const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
 
 function validateDocumentFiles(files: File[]) {
   if (files.length > MAX_ATTACHMENTS) {
@@ -30,20 +21,7 @@ function validateDocumentFiles(files: File[]) {
       cause: "TANK_ATTACHMENT_LIMIT_EXCEEDED",
     });
   }
-  for (const file of files) {
-    if (!ALLOWED_DOCUMENT_MIME_TYPES.has(file.type)) {
-      throw new HTTPException(400, {
-        message: `File "${file.name}" has unsupported type ${file.type}. Allowed: pdf, doc, docx, xls, xlsx, jpeg, png, webp.`,
-        cause: "INVALID_FILE_TYPE",
-      });
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      throw new HTTPException(400, {
-        message: `File "${file.name}" exceeds the 15 MB size limit.`,
-        cause: "FILE_TOO_LARGE",
-      });
-    }
-  }
+  for (const file of files) assertAllowedDocumentFile(file, MAX_FILE_SIZE);
 }
 
 // Maps the DB-level partial unique index violation (tanks_tank_no_active_unique) — which can
