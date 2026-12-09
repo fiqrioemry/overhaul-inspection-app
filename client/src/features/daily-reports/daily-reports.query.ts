@@ -110,6 +110,7 @@ export function useDeleteDailyReport() {
     mutationFn: (id: string) => deleteDailyReport(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: DAILY_REPORT_KEYS.all });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       toast.success("Daily report deleted");
     },
     onError: () => {

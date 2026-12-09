@@ -1,20 +1,21 @@
 // src/features/daily-reports/components/LastProgressSection.tsx
 import { useRef, useState } from "react";
 import { format } from "date-fns";
-import { Eye, ImagePlus, Loader2, Plus, ClipboardList } from "lucide-react";
+import { Eye, ImagePlus, Loader2, Plus, ClipboardList, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
 import SectionHeader from "@/components/common/SectionHeader";
 import PermissionGate from "@/components/common/PermissionGate";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import InlineAutoSaveField from "@/components/fields/InlineAutoSaveField";
 import InlineRichTextField from "@/components/fields/InlineRichTextField";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { useAuthStore } from "@/stores/auth.store";
 import { htmlToPlainText, plainTextToHtml } from "@/utils/richText";
 import { toast } from "sonner";
-import { useDailyReports, useInlineUpdateDailyReport, useAddDailyReportPhotos } from "../daily-reports.query";
+import { useDailyReports, useInlineUpdateDailyReport, useAddDailyReportPhotos, useDeleteDailyReport } from "../daily-reports.query";
 import type { DailyReportSummary } from "../daily-reports.api";
 import AddDailyReportDialog from "./AddDailyReportDialog";
 import DailyReportPhotosDialog from "./DailyReportPhotosDialog";
@@ -26,7 +27,7 @@ const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 // Column layout shared by the header and every row (see ProgressRow).
-const ROW_COLS = "grid-cols-[1fr_auto] gap-x-4 gap-y-1 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_5.5rem]";
+const ROW_COLS = "grid-cols-[1fr_auto] gap-x-4 gap-y-1 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_8rem]";
 
 // updatedAt is set when a report is created, so "edited" means it moved noticeably past createdAt.
 function wasEdited(report: DailyReportSummary): boolean {
@@ -37,9 +38,10 @@ interface ProgressRowProps {
   report: DailyReportSummary;
   canEdit: boolean;
   onViewPhotos: (report: DailyReportSummary) => void;
+  onDelete: (report: DailyReportSummary) => void;
 }
 
-function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
+function ProgressRow({ report, canEdit, onViewPhotos, onDelete }: ProgressRowProps) {
   const inlineUpdate = useInlineUpdateDailyReport();
   const addPhotos = useAddDailyReportPhotos();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -113,6 +115,17 @@ function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
             {addPhotos.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5 text-muted-foreground" />}
           </Button>
         </PermissionGate>
+        <PermissionGate permission={PERMISSIONS.DAILY_REPORT_DELETE}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => onDelete(report)}
+            title="Delete progress"
+            aria-label={`Delete progress dated ${format(new Date(report.reportDate), "dd MMM yyyy")}`}
+          >
+            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+          </Button>
+        </PermissionGate>
       </div>
     </div>
   );
@@ -128,6 +141,8 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
   const [showAll, setShowAll] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [photosFor, setPhotosFor] = useState<DailyReportSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DailyReportSummary | null>(null);
+  const deleteMutation = useDeleteDailyReport();
   const canEdit = useAuthStore((s) => s.can(PERMISSIONS.DAILY_REPORT_UPDATE));
 
   const { data, isLoading, isError, refetch } = useDailyReports({
@@ -174,7 +189,7 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
             </div>
             <div className="divide-y border-t">
               {items.map((report) => (
-                <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} />
+                <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} onDelete={setDeleteTarget} />
               ))}
             </div>
           </div>
@@ -192,6 +207,19 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
 
       <AddDailyReportDialog open={addOpen} onOpenChange={setAddOpen} tankId={tankId} />
       <DailyReportPhotosDialog report={photosReport} onOpenChange={(open) => !open && setPhotosFor(null)} />
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete Progress"
+        description={`Delete the progress dated ${deleteTarget ? format(new Date(deleteTarget.reportDate), "dd MMM yyyy") : ""}? Its remarks and photos are removed too. This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteMutation.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) });
+        }}
+      />
     </section>
   );
 }
