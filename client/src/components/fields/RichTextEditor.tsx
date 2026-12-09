@@ -21,6 +21,10 @@ interface RichTextEditorProps {
   placeholder?: string;
   onChange?: (html: string) => void;
   className?: string;
+  /** Classes for the editable area; replaces the default min-h-32 (e.g. a short dialog editor). */
+  contentClassName?: string;
+  /** Focus the editor, caret at the end, as soon as it mounts. */
+  autoFocus?: boolean;
 }
 
 function Toolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
@@ -39,14 +43,15 @@ function Toolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
 }
 
 const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
-  { initialContent = "", placeholder, onChange, className },
+  { initialContent = "", placeholder, onChange, className, contentClassName, autoFocus = false },
   ref,
 ) {
   const editor = useEditor({
     extensions: [StarterKit, Placeholder.configure({ placeholder: placeholder ?? "Tulis di sini..." })],
     content: initialContent,
+    autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: { class: "rich-text min-h-32 px-3 py-2 text-sm focus:outline-none max-w-none" },
+      attributes: { class: cn("rich-text px-3 py-2 text-sm focus:outline-none max-w-none", contentClassName ?? "min-h-32") },
     },
     onUpdate: ({ editor }) => onChange?.(editor.getHTML()),
   });

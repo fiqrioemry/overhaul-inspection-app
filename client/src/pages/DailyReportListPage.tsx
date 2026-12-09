@@ -15,6 +15,7 @@ import PermissionGate from "@/components/common/PermissionGate";
 import { useDailyReports, useDeleteDailyReport, useDownloadDailyReportAttachments } from "@/features/daily-reports/daily-reports.query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { format } from "date-fns";
+import { htmlToPlainText } from "@/utils/richText";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
 import type { DailyReportSummary } from "@/features/daily-reports/daily-reports.api";
@@ -150,7 +151,7 @@ export default function DailyReportListPage() {
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{format(new Date(report.reportDate), "dd MMM yyyy")}</td>
                       <td className="px-4 py-3 font-mono text-xs font-medium">{report.tank?.tankNo ?? "—"}</td>
                       <td className="px-4 py-3 max-w-xs">
-                        <p className="line-clamp-2 text-xs font-medium">{report.description || "—"}</p>
+                        <p className="line-clamp-2 text-xs font-medium">{htmlToPlainText(report.description) || "—"}</p>
                       </td>
                       <td className="px-4 py-3 max-w-sm">
                         <p className="line-clamp-2 text-xs">

@@ -1,6 +1,6 @@
 // src/features/daily-reports/components/AddDailyReportDialog.tsx
 import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { Resolver } from "react-hook-form";
@@ -8,15 +8,20 @@ import { format } from "date-fns";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ImageDropzone } from "@/components/fields/ImageDropzone";
+import RichTextEditor from "@/components/fields/RichTextEditor";
+import { htmlToPlainText } from "@/utils/richText";
 import { useCreateDailyReport } from "../daily-reports.query";
 
 const MAX_ATTACHMENTS = 20;
 
 const schema = z.object({
-  description: z.string().trim().min(1, "Description is required").max(300, "Max 300 characters"),
+  // Rich text (HTML). An empty editor still yields "<p></p>", so check the text it contains.
+  description: z
+    .string()
+    .max(20000, "Description is too long")
+    .refine((html) => htmlToPlainText(html).length > 0, "Description is required"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -32,7 +37,7 @@ interface AddDailyReportDialogProps {
   tankId: string;
 }
 
-// A deliberately tiny form: one description field. The report date is today and the tank is the
+// A deliberately small form: one rich-text description field. The report date is today and the tank is the
 // page's tank, so neither is asked. Photos are optional and only appear after "Add Photo".
 export default function AddDailyReportDialog({ open, onOpenChange, tankId }: AddDailyReportDialogProps) {
   const createMutation = useCreateDailyReport();
@@ -86,7 +91,7 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
       {
         tankId,
         reportDate: format(new Date(), "yyyy-MM-dd"),
-        description: values.description.trim(),
+        description: values.description,
         files: photos.map((p) => p.file),
         newFileCaptions: photos.map(() => ""),
       },
@@ -103,18 +108,29 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4 p-4">
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-4">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Add Daily Report</DialogTitle>
             <DialogDescription>Report date: {today}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1.5">
-            <Label htmlFor="daily-report-description" className="text-sm font-medium">
+            <Label className="text-sm font-medium">
               Description <span className="text-destructive">*</span>
             </Label>
-            <Input id="daily-report-description" autoFocus placeholder="e.g. Visual inspection of weld joints" maxLength={300} {...form.register("description")} />
+            <Controller
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <RichTextEditor
+                  autoFocus
+                  placeholder="What was done on this tank today..."
+                  onChange={field.onChange}
+                  contentClassName="min-h-24 max-h-48 overflow-y-auto"
+                />
+              )}
+            />
             {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
           </div>
 

@@ -8,6 +8,7 @@ import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
 import PermissionGate from "@/components/common/PermissionGate";
 import InlineAutoSaveField from "@/components/fields/InlineAutoSaveField";
+import InlineRichTextField from "@/components/fields/InlineRichTextField";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { useAuthStore } from "@/stores/auth.store";
 import { htmlToPlainText, plainTextToHtml } from "@/utils/richText";
@@ -67,12 +68,11 @@ function ProgressRow({ report, canEdit, onViewPhotos }: ProgressRowProps) {
         <div className="font-medium">{format(new Date(report.reportDate), "dd MMM yyyy")}</div>
         {wasEdited(report) && <div className="text-muted-foreground">Updated {format(new Date(report.updatedAt), "dd MMM yyyy, HH:mm")}</div>}
       </td>
-      <td className="min-w-48 px-2 py-1.5">
-        <InlineAutoSaveField
+      <td className="min-w-72 px-2 py-1.5">
+        <InlineRichTextField
           ariaLabel="Description"
           value={report.description}
           required
-          maxLength={300}
           readOnly={!canEdit}
           onSave={(description) => inlineUpdate.mutateAsync({ id: report.id, data: { description } })}
         />

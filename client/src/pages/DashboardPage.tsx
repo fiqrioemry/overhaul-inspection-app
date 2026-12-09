@@ -13,6 +13,7 @@ import { PROCESS_STATUS_LABEL } from "@/constants/process.constant";
 import { ROUTES } from "@/constants/route.constant";
 import { TANK_LOCATION_LABEL } from "@/schemas/tanks.schema";
 import { formatDistanceToNow } from "date-fns";
+import { htmlToPlainText } from "@/utils/richText";
 
 // Overall status of a tank's workflow, derived from its processes: all completed -> COMPLETED,
 // any started work -> IN_PROGRESS, otherwise NOT_STARTED.
@@ -256,7 +257,7 @@ export default function DashboardPage() {
                     return (
                       <button key={a.id} onClick={() => navigate(ROUTES.DAILY_REPORT_DETAIL.replace(":id", a.id))} className="w-full text-left px-4 py-3 hover:bg-muted/20 transition-colors">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium line-clamp-1 min-w-0">{a.description}</p>
+                          <p className="text-sm font-medium line-clamp-1 min-w-0">{htmlToPlainText(a.description)}</p>
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                           {a.tank && <span className="font-mono">{a.tank.tankNo}</span>}

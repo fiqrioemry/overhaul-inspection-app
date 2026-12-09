@@ -145,7 +145,7 @@ export default function DailyReportDetailPage() {
           <div>
             <table className="w-full border-collapse" style={{ fontSize: "12px" }}>
               <tbody>
-                <MetaRow label="Kegiatan / Activity" value={report.description || "—"} />
+                <MetaRow label="Kegiatan / Activity" value={report.description ? <div className="rich-text report-rich-text font-normal" dangerouslySetInnerHTML={{ __html: report.description }} /> : "—"} />
                 <MetaRow label="Tanggal / Date" value={reportDateFormatted} />
                 {report.tank && <MetaRow label="Tangki / Tank" value={report.tank?.tankNo ?? "—"} />}
                 {locationLabel && <MetaRow label="Lokasi / Location" value={locationLabel} />}

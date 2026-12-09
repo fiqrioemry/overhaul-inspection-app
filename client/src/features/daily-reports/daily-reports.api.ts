@@ -50,7 +50,7 @@ export interface DailyReportSummary {
   tankId: string | null;
   tankProcessId: string | null;
   reportDate: string;
-  /** Short plain-text summary of the activity. */
+  /** Rich text (HTML) describing the activity. */
   description: string;
   /** Long/rich (HTML) notes, optional. */
   remarks: string | null;

@@ -2,6 +2,7 @@
 import { format } from "date-fns";
 import { ImageIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { htmlToPlainText } from "@/utils/richText";
 import type { DailyReportSummary } from "../daily-reports.api";
 
 interface DailyReportPhotosDialogProps {
@@ -20,7 +21,7 @@ export default function DailyReportPhotosDialog({ report, onOpenChange }: DailyR
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Report Photos</DialogTitle>
             <DialogDescription>
-              {report ? `${format(new Date(report.reportDate), "dd MMM yyyy")} — ${report.description}` : ""}
+              {report ? `${format(new Date(report.reportDate), "dd MMM yyyy")} — ${htmlToPlainText(report.description)}` : ""}
             </DialogDescription>
           </DialogHeader>
 

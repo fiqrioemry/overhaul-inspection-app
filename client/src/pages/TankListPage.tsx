@@ -12,7 +12,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Pagination from "@/components/common/Pagination";
 import PermissionGate from "@/components/common/PermissionGate";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import SheetTabs, { type SheetTab } from "@/components/common/SheetTabs";
 import { useTanks, useDeleteTank } from "@/features/tanks/tanks.query";
 import type { TankCategory, TankSummary } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
@@ -21,6 +21,10 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
 
 const ALL_CATEGORY = "ALL";
+const GRID_ID = "tank-list-grid";
+
+// One "sheet" per category, plus the combined view.
+const CATEGORY_TABS: SheetTab<TankCategory | typeof ALL_CATEGORY>[] = [{ value: ALL_CATEGORY, label: "All" }, ...TANK_CATEGORY_OPTIONS.map((opt) => ({ value: opt.value as TankCategory, label: opt.label }))];
 
 export default function TankListPage() {
   const navigate = useNavigate();
@@ -67,80 +71,77 @@ export default function TankListPage() {
           }}
           className="max-w-xs"
         />
-        <Select
-          value={category}
-          onValueChange={(v) => {
-            setCategory(v as TankCategory | typeof ALL_CATEGORY);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger className="w-52">
-            <SelectValue placeholder="All categories" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_CATEGORY}>All categories</SelectItem>
-            {TANK_CATEGORY_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
-      {isLoading && <LoadingState />}
-      {isError && <ErrorState message="Failed to load tanks." onRetry={() => refetch()} />}
+      {/* The sheet tabs and the grid read as one spreadsheet: tabs sit on top of the rows. */}
+      <div>
+        <SheetTabs
+          tabs={CATEGORY_TABS}
+          value={category}
+          onChange={(v) => {
+            setCategory(v);
+            setPage(1);
+          }}
+          ariaLabel="Tank category"
+          controls={GRID_ID}
+          className="rounded-b-lg border border-t"
+        />
+        <div id={GRID_ID} role="tabpanel" aria-label="Tanks" className="min-h-48 overflow-hidden rounded-b-lg border border-t-0">
+          {isLoading && <LoadingState />}
+          {isError && <ErrorState message="Failed to load tanks." onRetry={() => refetch()} />}
 
-      {!isLoading && !isError && (
-        <>
-          {!data?.items?.length ? (
-            <EmptyState title="No tanks found" description="Create a tank to start the inspection workflow." icon={Container} />
-          ) : (
-            <div className="rounded-lg border overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted/40">
-                  <tr>
-                    <th className="px-4 py-3 text-left font-medium">Tank No.</th>
-                    <th className="px-4 py-3 text-left font-medium">Location</th>
-                    <th className="px-4 py-3 text-left font-medium">Service</th>
-                    <th className="px-4 py-3 text-left font-medium">Category</th>
-                    <th className="px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {data.items.map((tank) => {
-                    const detailPath = ROUTES.TANK_DETAIL.replace(":tankId", tank.id);
-                    return (
-                      <tr key={tank.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => navigate(detailPath)}>
-                        <td className="px-4 py-3 font-mono font-medium">{tank.tankNo}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{tank.location ? TANK_LOCATION_LABEL[tank.location] : "—"}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{tank.service ? TANK_SERVICE_LABEL[tank.service] : "—"}</td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={tank.category} />
-                        </td>
-                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-end gap-2">
-                            <Button variant="ghost" size="icon-sm" title="Detail tank" onClick={() => navigate(detailPath)}>
-                              <Eye />
-                            </Button>
-                            <PermissionGate permission={PERMISSIONS.TANK_UPDATE}>
-                              <Button variant="ghost" size="icon-sm" title="Delete tank" onClick={() => setDeleteTarget(tank)}>
-                                <Trash2 className="text-destructive" />
-                              </Button>
-                            </PermissionGate>
-                          </div>
-                        </td>
+          {!isLoading && !isError && (
+            <>
+              {!data?.items?.length ? (
+                <EmptyState title="No tanks found" description="Create a tank to start the inspection workflow." icon={Container} />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="border-b bg-muted/40">
+                      <tr>
+                        <th className="px-4 py-3 text-left font-medium">Tank No.</th>
+                        <th className="px-4 py-3 text-left font-medium">Location</th>
+                        <th className="px-4 py-3 text-left font-medium">Service</th>
+                        <th className="px-4 py-3 text-left font-medium">Category</th>
+                        <th className="px-4 py-3 text-right font-medium">Actions</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y">
+                      {data.items.map((tank) => {
+                        const detailPath = ROUTES.TANK_DETAIL.replace(":tankId", tank.id);
+                        return (
+                          <tr key={tank.id} className="hover:bg-muted/20 cursor-pointer" onClick={() => navigate(detailPath)}>
+                            <td className="px-4 py-3 font-mono font-medium">{tank.tankNo}</td>
+                            <td className="px-4 py-3 text-muted-foreground">{tank.location ? TANK_LOCATION_LABEL[tank.location] : "—"}</td>
+                            <td className="px-4 py-3 text-muted-foreground">{tank.service ? TANK_SERVICE_LABEL[tank.service] : "—"}</td>
+                            <td className="px-4 py-3">
+                              <StatusBadge status={tank.category} />
+                            </td>
+                            <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-2">
+                                <Button variant="ghost" size="icon-sm" title="Detail tank" onClick={() => navigate(detailPath)}>
+                                  <Eye />
+                                </Button>
+                                <PermissionGate permission={PERMISSIONS.TANK_UPDATE}>
+                                  <Button variant="ghost" size="icon-sm" title="Delete tank" onClick={() => setDeleteTarget(tank)}>
+                                    <Trash2 className="text-destructive" />
+                                  </Button>
+                                </PermissionGate>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
+        </div>
+      </div>
 
-          {data?.meta && data.meta.totalPages > 1 && <Pagination meta={data.meta} onPageChange={setPage} />}
-        </>
-      )}
+      {!isLoading && !isError && data?.meta && data.meta.totalPages > 1 && <Pagination meta={data.meta} onPageChange={setPage} />}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

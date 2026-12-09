@@ -161,7 +161,7 @@ export default function DailyReportListPrintPage() {
                         {report.tank?.tankNo ?? "—"}
                       </td>
                       <td className="border border-gray-300 px-2 py-2 text-gray-800" style={{ fontSize: "10px" }}>
-                        {report.description || "—"}
+                        {report.description ? <div className="rich-text report-rich-text" dangerouslySetInnerHTML={{ __html: report.description }} /> : "—"}
                       </td>
                     </tr>
                   ))}

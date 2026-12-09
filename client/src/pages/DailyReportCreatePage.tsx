@@ -1,6 +1,6 @@
 // src/pages/DailyReportCreatePage.tsx
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { Resolver } from "react-hook-form";
@@ -17,10 +17,15 @@ import { useCreateDailyReport, useGenerateAIDailyReport, useTankOptions, useTank
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { htmlToPlainText } from "@/utils/richText";
 
 const schema = z.object({
   reportDate: z.string().min(1, "Report date required"),
-  description: z.string().trim().min(1, "Deskripsi kegiatan wajib diisi").max(300),
+  // Rich text (HTML). An empty editor still yields "<p></p>", so check the text it contains.
+  description: z
+    .string()
+    .max(20000, "Deskripsi terlalu panjang")
+    .refine((html) => htmlToPlainText(html).length > 0, "Deskripsi kegiatan wajib diisi"),
   tankId: z.string().optional(),
   tankProcessId: z.string().optional(),
 });
@@ -69,6 +74,7 @@ export default function DailyReportCreatePage() {
   const [pendingAi, setPendingAi] = useState<{ description: string; remarks: string | null } | null>(null);
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const descRef = useRef<RichTextEditorHandle>(null);
   const remarksRef = useRef<RichTextEditorHandle>(null);
 
   const form = useForm<FormValues>({
@@ -160,11 +166,11 @@ export default function DailyReportCreatePage() {
 
   function applyAi(result: { description: string; remarks: string | null }, mode: "replace" | "append") {
     if (mode === "replace") {
-      if (result.description) form.setValue("description", result.description, { shouldValidate: true });
+      if (result.description) descRef.current?.setContent(result.description);
       if (result.remarks) remarksRef.current?.setContent(result.remarks);
     } else {
       // Append keeps any description the user already typed; only fills it when empty.
-      if (result.description && !form.getValues("description").trim()) form.setValue("description", result.description, { shouldValidate: true });
+      if (result.description) descRef.current?.appendContent(result.description);
       if (result.remarks) remarksRef.current?.appendContent(result.remarks);
     }
     setPendingAi(null);
@@ -185,7 +191,7 @@ export default function DailyReportCreatePage() {
       const result = await generateAI.mutateAsync({
         tankId: effectiveTankId,
         processName: effectiveProcessName || undefined,
-        descriptionDraft: form.getValues("description").trim() || undefined,
+        descriptionDraft: htmlToText(form.getValues("description")) || undefined,
         remarksDraft: remarksHtml ? htmlToText(remarksHtml) : undefined,
         files: localFiles.map((lf) => lf.file),
       });
@@ -196,7 +202,7 @@ export default function DailyReportCreatePage() {
       if (result.relevanceWarning) setAiWarning(true);
       if (result.notes?.length) setAiNotes(result.notes);
 
-      const editorsHaveContent = Boolean(form.getValues("description").trim()) || !(remarksRef.current?.isEmpty() ?? true);
+      const editorsHaveContent = !(descRef.current?.isEmpty() ?? true) || !(remarksRef.current?.isEmpty() ?? true);
       if (editorsHaveContent) {
         // Let the user decide whether to replace or append.
         setPendingAi({ description: result.description, remarks: result.remarks });
@@ -216,7 +222,7 @@ export default function DailyReportCreatePage() {
         tankId: effectiveTankId,
         tankProcessId: effectiveProcessId,
         reportDate: values.reportDate,
-        description: values.description.trim(),
+        description: values.description,
         remarks,
         files: localFiles.map((lf) => lf.file),
         newFileCaptions: localCaptions,
@@ -252,11 +258,15 @@ export default function DailyReportCreatePage() {
           <DateField control={form.control} name="reportDate" label="Report Date" />
 
           <div className="space-y-1.5">
-            <Label htmlFor="description" className="text-sm font-medium">
+            <Label className="text-sm font-medium">
               Deskripsi Kegiatan / Description <span className="text-destructive">*</span>
             </Label>
-            <Input id="description" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("description")} />
-            <p className="text-[11px] text-muted-foreground">Ringkasan umum namun informatif. Otomatis diisi AI bila tersedia.</p>
+            <Controller
+              control={form.control}
+              name="description"
+              render={({ field }) => <RichTextEditor ref={descRef} placeholder="cth. Inspeksi visual hasil lasan..." onChange={field.onChange} contentClassName="min-h-24" />}
+            />
+            <p className="text-[11px] text-muted-foreground">Otomatis diisi AI bila tersedia.</p>
             {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
           </div>
 

@@ -1,7 +1,7 @@
 // src/pages/DailyReportEditPage.tsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, X, GripVertical, ImageIcon, Plus, Loader2 } from "lucide-react";
@@ -11,7 +11,6 @@ import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from "@d
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import SelectField from "@/components/fields/SelectField";
 import DateField from "@/components/fields/DateField";
 import LoadingState from "@/components/common/LoadingState";
@@ -21,10 +20,15 @@ import type { DailyReportAttachment } from "@/features/daily-reports/daily-repor
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { htmlToPlainText } from "@/utils/richText";
 
 const schema = z.object({
   reportDate: z.string().min(1, "Report date required"),
-  description: z.string().trim().min(1, "Deskripsi kegiatan wajib diisi").max(300),
+  // Rich text (HTML). An empty editor still yields "<p></p>", so check the text it contains.
+  description: z
+    .string()
+    .max(20000, "Deskripsi terlalu panjang")
+    .refine((html) => htmlToPlainText(html).length > 0, "Deskripsi kegiatan wajib diisi"),
   tankId: z.string().optional(),
   tankProcessId: z.string().optional(),
 });
@@ -311,7 +315,7 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
           tankId: effectiveTankId ?? null,
           tankProcessId: effectiveProcessId ?? null,
           reportDate: values.reportDate,
-          description: values.description.trim(),
+          description: values.description,
           remarks,
           removedAttachmentIds: removedIds,
           captions,
@@ -357,10 +361,14 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
           <DateField control={form.control} name="reportDate" label="Report Date" />
 
           <div className="space-y-1.5">
-            <Label htmlFor="description" className="text-sm font-medium">
+            <Label className="text-sm font-medium">
               Deskripsi Kegiatan / Description <span className="text-destructive">*</span>
             </Label>
-            <Input id="description" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("description")} />
+            <Controller
+              control={form.control}
+              name="description"
+              render={({ field }) => <RichTextEditor initialContent={report.description ?? ""} placeholder="cth. Inspeksi visual hasil lasan..." onChange={field.onChange} contentClassName="min-h-24" />}
+            />
             {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
           </div>
 
