@@ -35,17 +35,20 @@ function formatRequestObject(item: DashboardInspectionRequestObject): string {
 // One figure of the summary strip. The strip is a single ruled band, not a row of cards.
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 lg:px-6 lg:first:pl-0 lg:last:pr-0">
+    <div className="min-w-0 md:px-6 md:first:pl-0 md:last:pr-0">
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="mt-1">{children}</div>
     </div>
   );
 }
 
-function StatValue({ value, sub }: { value: number; sub?: string }) {
+function StatValue({ value, suffix, sub }: { value: number; suffix?: string; sub?: string }) {
   return (
     <>
-      <p className="text-2xl font-semibold tabular-nums leading-tight">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums leading-tight">
+        {value}
+        {suffix}
+      </p>
       {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
     </>
   );
@@ -101,7 +104,7 @@ export default function DashboardPage() {
 
       {/* Summary: one ruled band; the headline is the tanks under overhaul, not the fleet-wide total */}
       {summary && (
-        <section aria-label="Summary" className="grid grid-cols-2 gap-x-6 gap-y-6 border-y py-5 lg:grid-cols-4 lg:gap-x-0 lg:divide-x">
+        <section aria-label="Summary" className="grid grid-cols-1 gap-y-6 border-y py-5 md:grid-cols-3 md:gap-x-0 md:divide-x">
           <Stat label="Under Overhaul">
             <StatValue value={summary.tanks.underOverhaul} sub={`${summary.tanks.underOverhaul} in progress · ${summary.tanks.completed} completed`} />
           </Stat>
@@ -121,10 +124,7 @@ export default function DashboardPage() {
             </dl>
           </Stat>
           <Stat label="Process Completion">
-            <StatValue value={summary.processes.completed} sub={`${processCompletionRate}% of ${summary.processes.total} total processes`} />
-          </Stat>
-          <Stat label="Pending Requests">
-            <StatValue value={summary.inspectionRequests.pending} sub="inspection requests not yet passed" />
+            <StatValue value={processCompletionRate} suffix="%" sub={`${summary.processes.completed} of ${summary.processes.total} processes completed`} />
           </Stat>
         </section>
       )}
