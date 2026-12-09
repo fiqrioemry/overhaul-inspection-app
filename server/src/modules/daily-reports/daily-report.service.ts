@@ -24,6 +24,16 @@ const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8 MB
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DAILY_REPORT_BLOCKED_STATUSES: ProcessStatusEnum[] = [ProcessStatusEnum.NOT_STARTED, ProcessStatusEnum.COMPLETED];
 
+// Description is rich text: sanitize it like remarks, and reject one that has no text at all
+// (an empty editor still produces "<p></p>", which would pass a plain length check).
+export function cleanDescription(html: string): string {
+  const clean = sanitizeHtml(html) ?? "";
+  if (clean.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim() === "") {
+    throw new HTTPException(400, { message: "Description is required.", cause: "DESCRIPTION_REQUIRED" });
+  }
+  return clean;
+}
+
 function validateFiles(files: File[]) {
   for (const file of files) {
     if (!ALLOWED_MIME_TYPES.has(file.type)) {
@@ -92,7 +102,7 @@ export class DailyReportService {
           tankId,
           tankProcessId,
           reportDate: new Date(data.reportDate),
-          description: data.description,
+          description: cleanDescription(data.description),
           remarks: sanitizeHtml(data.remarks),
           inspectorId: data.inspectorId ?? userId,
           pertaminaPicId: data.pertaminaPicId ?? null,
@@ -372,7 +382,7 @@ export class DailyReportService {
         data: {
           ...(contextUpdate ?? {}),
           ...(data.reportDate && { reportDate: new Date(data.reportDate) }),
-          ...(data.description !== undefined && { description: data.description }),
+          ...(data.description !== undefined && { description: cleanDescription(data.description) }),
           ...(data.remarks !== undefined && { remarks: sanitizeHtml(data.remarks) }),
           ...(data.inspectorId !== undefined && { inspectorId: data.inspectorId }),
           ...(data.pertaminaPicId !== undefined && { pertaminaPicId: data.pertaminaPicId }),
