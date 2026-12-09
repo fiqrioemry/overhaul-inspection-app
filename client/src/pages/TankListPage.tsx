@@ -18,7 +18,7 @@ import type { TankCategory, TankSummary } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
 import { useDebounce } from "@/hooks/useDebounce";
-import { TANK_LOCATION_LABEL, TANK_SERVICE_LABEL, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
+import { TANK_LOCATION_LABEL, TANK_CATEGORY_OPTIONS } from "@/schemas/tanks.schema";
 
 const ALL_CATEGORY = "ALL";
 
@@ -53,7 +53,6 @@ export default function TankListPage() {
     deleteMutation.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(undefined) });
   }
 
-  const showCategoryColumn = category === ALL_CATEGORY;
   const hasSearch = Boolean(debouncedSearch);
 
   return (
@@ -116,9 +115,10 @@ export default function TankListPage() {
                     <thead>
                       <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-4 py-3 font-medium">Tank No.</th>
-                        <th className="hidden px-4 py-3 font-medium md:table-cell">Location</th>
-                        <th className="hidden px-4 py-3 font-medium md:table-cell">Service</th>
-                        {showCategoryColumn && <th className="px-4 py-3 font-medium">Category</th>}
+                        <th className="px-4 py-3 font-medium">Location</th>
+                        <th className="px-4 py-3 font-medium">QC Inspector</th>
+                        <th className="px-4 py-3 font-medium">Contractor</th>
+                        <th className="px-4 py-3 font-medium">Category</th>
                         <th className="w-14 px-4 py-3" />
                       </tr>
                     </thead>
@@ -126,7 +126,6 @@ export default function TankListPage() {
                       {data.items.map((tank) => {
                         const detailPath = ROUTES.TANK_DETAIL.replace(":tankId", tank.id);
                         const location = tank.location ? TANK_LOCATION_LABEL[tank.location] : null;
-                        const service = tank.service ? TANK_SERVICE_LABEL[tank.service] : null;
                         return (
                           <tr key={tank.id} className="group cursor-pointer hover:bg-muted/40" onClick={() => navigate(detailPath)}>
                             <td className="px-4 py-3.5">
@@ -134,16 +133,13 @@ export default function TankListPage() {
                               <Link to={detailPath} onClick={(e) => e.stopPropagation()} className="rounded font-mono font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                                 {tank.tankNo}
                               </Link>
-                              {/* Narrow screens drop the Location / Service columns; keep them here. */}
-                              {(location || service) && <p className="mt-0.5 text-xs text-muted-foreground md:hidden">{[location, service].filter(Boolean).join(" · ")}</p>}
                             </td>
-                            <td className="hidden px-4 py-3.5 text-muted-foreground md:table-cell">{location ?? "—"}</td>
-                            <td className="hidden px-4 py-3.5 text-muted-foreground md:table-cell">{service ?? "—"}</td>
-                            {showCategoryColumn && (
-                              <td className="px-4 py-3.5">
-                                <StatusBadge status={tank.category} />
-                              </td>
-                            )}
+                            <td className="px-4 py-3.5 text-muted-foreground">{location ?? "—"}</td>
+                            <td className="px-4 py-3.5 text-muted-foreground">{tank.qcInspector || "—"}</td>
+                            <td className="px-4 py-3.5 text-muted-foreground">{tank.contractorName || "—"}</td>
+                            <td className="px-4 py-3.5">
+                              <StatusBadge status={tank.category} />
+                            </td>
                             <td className="px-4 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                               {/* Revealed on row hover / keyboard focus on wide screens; always there on touch. */}
                               <PermissionGate permission={PERMISSIONS.TANK_UPDATE}>
