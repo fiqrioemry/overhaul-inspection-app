@@ -16,8 +16,9 @@ export default function DailyReportPhotosDialog({ report, onOpenChange }: DailyR
 
   return (
     <Dialog open={Boolean(report)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <div className="flex flex-col gap-4 p-4">
+      {/* fit: as tall as the photos need (capped at 90vh) instead of a viewport-high box with a blank band under the grid. */}
+      <DialogContent fit className="sm:w-[min(95vw,44rem)] xl:w-[min(95vw,44rem)]">
+        <div className="flex h-full max-h-dvh flex-col gap-4 p-4 sm:h-auto sm:max-h-[90vh]">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Report Photos</DialogTitle>
             <DialogDescription>
@@ -31,7 +32,7 @@ export default function DailyReportPhotosDialog({ report, onOpenChange }: DailyR
               No photos attached to this report.
             </div>
           ) : (
-            <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+            <div className="grid min-h-0 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
               {attachments.map((att, idx) => (
                 <a key={att.id} href={att.attachmentUrl} target="_blank" rel="noreferrer" className="space-y-1">
                   <div className="aspect-square overflow-hidden rounded-md border bg-muted">
