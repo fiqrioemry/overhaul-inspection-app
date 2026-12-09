@@ -1,7 +1,6 @@
 // src/pages/ProcessTemplatesPage.tsx
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { GitBranch, Plus, Pencil, Trash2, Eye } from "lucide-react";
+import { GitBranch, Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +17,6 @@ import ProcessTemplateFormDialog from "@/features/process-templates/components/P
 import { useProcessTemplates, useDeleteProcessTemplate } from "@/features/process-templates/process-templates.query";
 import type { ProcessTemplate } from "@/features/process-templates/process-templates.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
-import { ROUTES } from "@/constants/route.constant";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PROCESS_TYPE_OPTIONS } from "@/schemas/process-templates.schema";
 
@@ -28,7 +26,6 @@ const STATUS_OPTIONS = [
 ];
 
 export default function ProcessTemplatesPage() {
-  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
@@ -65,15 +62,11 @@ export default function ProcessTemplatesPage() {
     deleteMutation.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(undefined) });
   }
 
-  function goToDetail(id: string) {
-    navigate(ROUTES.PROCESS_TEMPLATE_DETAIL.replace(":id", id));
-  }
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Process Templates"
-        description="Define inspection process templates and their criteria mappings"
+        description="Define the process templates used to build a tank workflow"
         action={
           <PermissionGate permission={PERMISSIONS.MASTER_PROCESS_CREATE}>
             <Button onClick={openCreate}>
@@ -172,9 +165,6 @@ export default function ProcessTemplatesPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
-                          <Button variant="ghost" size="icon-sm" onClick={() => goToDetail(template.id)}>
-                            <Eye />
-                          </Button>
                           <PermissionGate permission={PERMISSIONS.MASTER_PROCESS_UPDATE}>
                             <Button variant="ghost" size="icon-sm" onClick={() => openEdit(template)}>
                               <Pencil />

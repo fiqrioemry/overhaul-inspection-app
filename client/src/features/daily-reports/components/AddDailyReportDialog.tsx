@@ -9,6 +9,7 @@ import { ImagePlus, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import DateField from "@/components/fields/DateField";
 import { ImageDropzone } from "@/components/fields/ImageDropzone";
 import RichTextEditor from "@/components/fields/RichTextEditor";
 import { htmlToPlainText } from "@/utils/richText";
@@ -17,6 +18,7 @@ import { useCreateDailyReport } from "../daily-reports.query";
 const MAX_ATTACHMENTS = 20;
 
 const schema = z.object({
+  reportDate: z.string().min(1, "Report date is required"),
   // Rich text (HTML). An empty editor still yields "<p></p>", so check the text it contains.
   description: z
     .string()
@@ -37,8 +39,11 @@ interface AddDailyReportDialogProps {
   tankId: string;
 }
 
-// A deliberately small form: one rich-text description field. The report date is today and the tank is the
-// page's tank, so neither is asked. Photos are optional and only appear after "Add Photo".
+// A deliberately small form: a rich-text description and the report date. The date starts as today but
+// can be changed (e.g. to log yesterday's work); the tank is the page's tank, so it is not asked.
+// Photos are optional and only appear after "Add Photo".
+const todayIso = () => format(new Date(), "yyyy-MM-dd");
+
 export default function AddDailyReportDialog({ open, onOpenChange, tankId }: AddDailyReportDialogProps) {
   const createMutation = useCreateDailyReport();
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
@@ -47,8 +52,14 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as Resolver<FormValues>,
-    defaultValues: { description: "" },
+    defaultValues: { reportDate: todayIso(), description: "" },
   });
+
+  // Opening starts from today again, even if the dialog was left open past midnight.
+  useEffect(() => {
+    if (open) form.setValue("reportDate", todayIso());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -63,7 +74,7 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
     photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     setPhotos([]);
     setShowPhotos(false);
-    form.reset({ description: "" });
+    form.reset({ reportDate: todayIso(), description: "" });
   }
 
   function handleOpenChange(next: boolean) {
@@ -90,7 +101,7 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
     createMutation.mutate(
       {
         tankId,
-        reportDate: format(new Date(), "yyyy-MM-dd"),
+        reportDate: values.reportDate,
         description: values.description,
         files: photos.map((p) => p.file),
         newFileCaptions: photos.map(() => ""),
@@ -104,16 +115,16 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
     );
   }
 
-  const today = format(new Date(), "dd MMM yyyy");
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-4">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Add Daily Report</DialogTitle>
-            <DialogDescription>Report date: {today}</DialogDescription>
+            <DialogDescription>Log what was done on this tank.</DialogDescription>
           </DialogHeader>
+
+          <DateField control={form.control} name="reportDate" label="Report Date" />
 
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">
@@ -125,7 +136,7 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
               render={({ field }) => (
                 <RichTextEditor
                   autoFocus
-                  placeholder="What was done on this tank today..."
+                  placeholder="What was done on this tank..."
                   onChange={field.onChange}
                   contentClassName="min-h-24 max-h-48 overflow-y-auto"
                 />

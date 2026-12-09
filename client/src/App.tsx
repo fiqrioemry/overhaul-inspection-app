@@ -27,7 +27,6 @@ import CompaniesPage from "@/pages/CompaniesPage";
 import ReferenceDocumentsPage from "@/pages/ReferenceDocumentsPage";
 import AcceptanceCriteriaPage from "@/pages/AcceptanceCriteriaPage";
 import ProcessTemplatesPage from "@/pages/ProcessTemplatesPage";
-import ProcessTemplateDetailPage from "@/pages/ProcessTemplateDetailPage";
 import TankListPage from "@/pages/TankListPage";
 import TankCreatePage from "@/pages/TankCreatePage";
 import TankEditPage from "@/pages/TankEditPage";
@@ -108,7 +107,6 @@ export default function AppRouter() {
             {/* Process Templates */}
             <Route element={<PermissionRoute permission={PERMISSIONS.MASTER_PROCESS_READ} />}>
               <Route path={ROUTES.MASTER_PROCESS} element={<ProcessTemplatesPage />} />
-              <Route path={ROUTES.PROCESS_TEMPLATE_DETAIL} element={<ProcessTemplateDetailPage />} />
             </Route>
 
             {/* Tanks */}
