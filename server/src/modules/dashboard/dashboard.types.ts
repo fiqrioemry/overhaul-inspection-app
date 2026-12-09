@@ -1,3 +1,5 @@
+import type { TankLocationEnum } from "generated/prisma";
+
 // Counts are always reported for every TankLocationEnum value, including zeros,
 // so the dashboard can render a stable set of rows.
 export interface TanksByLocation {
@@ -23,11 +25,41 @@ export interface DashboardSummary {
      * Tank.category has no COMPLETED member, so process status is the authoritative source for "overhaul done".
      */
     completed: number;
+    /**
+     * Overhaul tanks with work under way: at least one process started (IN_PROGRESS or
+     * COMPLETED) but not every process COMPLETED.
+     */
+    inProgress: number;
+    /** Overhaul tanks with no started process (none at all, or all NOT_STARTED). */
+    notStarted: number;
     /** The `underOverhaul` count split per site; its values sum to `underOverhaul`. */
     byLocation: TanksByLocation;
   };
-  processes: { total: number; completed: number };
+  /**
+   * Processes of the tanks under overhaul (non-deleted, category OVERHAUL) — the same set of
+   * tanks every other dashboard figure counts. notStarted + inProgress + completed = total.
+   */
+  processes: ProcessStatusCounts;
+  /**
+   * Per site: tanks under overhaul and their process completion. Always lists SUNGAI_GERONG
+   * and PLADJU; `location: null` (no site set) is listed only when such tanks exist. Tanks
+   * and processes sum back to `tanks.underOverhaul` and `processes`.
+   */
+  locations: LocationProgress[];
   inspectionRequests: { pending: number };
+}
+
+export interface ProcessStatusCounts {
+  total: number;
+  notStarted: number;
+  inProgress: number;
+  completed: number;
+}
+
+export interface LocationProgress {
+  location: TankLocationEnum | null;
+  tanks: number;
+  processes: ProcessStatusCounts;
 }
 
 export interface TankProgressProcess {

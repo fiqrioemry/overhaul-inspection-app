@@ -14,7 +14,7 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { pgsql } from "@/lib/database";
 import { ProcessStatusEnum, ProcessType, TankCategoryEnum, TankLocationEnum } from "generated/prisma";
-import { DashboardService, foldTankLocationCounts } from "@/modules/dashboard/dashboard.service";
+import { DashboardService, foldProcessStatusCounts, foldTankLocationCounts } from "@/modules/dashboard/dashboard.service";
 import type { DashboardSummary } from "@/modules/dashboard/dashboard.types";
 
 const createdTankIds: string[] = [];
@@ -170,6 +170,62 @@ describe("DashboardService.getSummary — tank metrics", () => {
       pladju: expect.any(Number),
       unassigned: expect.any(Number),
     });
+  });
+});
+
+function site(summary: DashboardSummary, location: TankLocationEnum | null) {
+  return summary.locations.find((l) => l.location === location) ?? { location, tanks: 0, processes: { total: 0, notStarted: 0, inProgress: 0, completed: 0 } };
+}
+
+describe("DashboardService.getSummary — tank states, process status and locations", () => {
+  test("tank states partition the tanks under overhaul", () => {
+    // Completed: 3, 7. In progress: 8 (one completed, one running). Not started: 1, 2, 10.
+    expect(after.tanks.inProgress - baseline.tanks.inProgress).toBe(1);
+    expect(after.tanks.notStarted - baseline.tanks.notStarted).toBe(3);
+    expect(after.tanks.completed + after.tanks.inProgress + after.tanks.notStarted).toBe(after.tanks.underOverhaul);
+  });
+
+  test("process counts cover only live overhaul tanks, split by status", () => {
+    // 3 (2 completed), 7 (1 completed), 8 (1 completed, 1 in progress). Fixture 6 is deleted
+    // and fixture 9 is not an overhaul, so their processes are left out.
+    expect(after.processes.total - baseline.processes.total).toBe(5);
+    expect(after.processes.completed - baseline.processes.completed).toBe(4);
+    expect(after.processes.inProgress - baseline.processes.inProgress).toBe(1);
+    expect(after.processes.notStarted - baseline.processes.notStarted).toBe(0);
+    expect(after.processes.notStarted + after.processes.inProgress + after.processes.completed).toBe(after.processes.total);
+  });
+
+  test("locations split tanks and processes per site and sum back to the totals", () => {
+    const delta = (location: TankLocationEnum | null) => {
+      const a = site(after, location);
+      const b = site(baseline, location);
+      return {
+        tanks: a.tanks - b.tanks,
+        total: a.processes.total - b.processes.total,
+        completed: a.processes.completed - b.processes.completed,
+        inProgress: a.processes.inProgress - b.processes.inProgress,
+      };
+    };
+    expect(delta(TankLocationEnum.SUNGAI_GERONG)).toEqual({ tanks: 2, total: 2, completed: 2, inProgress: 0 });
+    expect(delta(TankLocationEnum.PLADJU)).toEqual({ tanks: 2, total: 2, completed: 1, inProgress: 1 });
+    expect(delta(null)).toEqual({ tanks: 2, total: 1, completed: 1, inProgress: 0 });
+
+    const sum = after.locations.reduce((acc, l) => ({ tanks: acc.tanks + l.tanks, total: acc.total + l.processes.total, completed: acc.completed + l.processes.completed }), { tanks: 0, total: 0, completed: 0 });
+    expect(sum).toEqual({ tanks: after.tanks.underOverhaul, total: after.processes.total, completed: after.processes.completed });
+    // Both sites are always listed, even with nothing there.
+    expect(after.locations.map((l) => l.location)).toEqual(expect.arrayContaining([TankLocationEnum.SUNGAI_GERONG, TankLocationEnum.PLADJU]));
+  });
+});
+
+describe("foldProcessStatusCounts", () => {
+  test("zero-fills missing statuses and derives the total from the parts", () => {
+    expect(foldProcessStatusCounts([])).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(
+      foldProcessStatusCounts([
+        { status: ProcessStatusEnum.COMPLETED, _count: { _all: 3 } },
+        { status: ProcessStatusEnum.NOT_STARTED, _count: { _all: 2 } },
+      ]),
+    ).toEqual({ total: 5, notStarted: 2, inProgress: 0, completed: 3 });
   });
 });
 

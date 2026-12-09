@@ -8,6 +8,8 @@ import {
 import type {
   DailyActivitySummary,
   DashboardSummary,
+  LocationProgress,
+  ProcessStatusCounts,
   InProcessInspectionRequests,
   TankProgressDisplayProcess,
   TankProgressItem,
@@ -97,6 +99,45 @@ async function countUnderOverhaulTanksByLocation(): Promise<TanksByLocation> {
   return foldTankLocationCounts(grouped);
 }
 
+// Every overhaul figure on the dashboard is about this set of tanks.
+const OVERHAUL_TANK = { deletedAt: null, category: TankCategoryEnum.OVERHAUL } as const;
+
+/** Fold a status groupBy onto zero-filled counts; total is their sum, so the parts always add up. */
+export function foldProcessStatusCounts(rows: Array<{ status: ProcessStatusEnum; _count: { _all: number } }>): ProcessStatusCounts {
+  const counts = { notStarted: 0, inProgress: 0, completed: 0 };
+  for (const row of rows) {
+    if (row.status === ProcessStatusEnum.NOT_STARTED) counts.notStarted = row._count._all;
+    else if (row.status === ProcessStatusEnum.IN_PROGRESS) counts.inProgress = row._count._all;
+    else if (row.status === ProcessStatusEnum.COMPLETED) counts.completed = row._count._all;
+  }
+  return { total: counts.notStarted + counts.inProgress + counts.completed, ...counts };
+}
+
+async function countOverhaulProcessesByStatus(): Promise<ProcessStatusCounts> {
+  const grouped = await pgsql.tankProcess.groupBy({
+    by: ["status"],
+    where: { tank: OVERHAUL_TANK },
+    _count: { _all: true },
+  });
+  return foldProcessStatusCounts(grouped);
+}
+
+/** Tanks and process completion per site, for the location comparison. */
+async function getLocationProgress(byLocation: TanksByLocation): Promise<LocationProgress[]> {
+  const sites: Array<{ location: TankLocationEnum | null; tanks: number }> = [
+    { location: TankLocationEnum.SUNGAI_GERONG, tanks: byLocation.sungaiGerong },
+    { location: TankLocationEnum.PLADJU, tanks: byLocation.pladju },
+    ...(byLocation.unassigned > 0 ? [{ location: null, tanks: byLocation.unassigned }] : []),
+  ];
+  return Promise.all(
+    sites.map(async (site) => {
+      const tank = { ...OVERHAUL_TANK, location: site.location };
+      const grouped = await pgsql.tankProcess.groupBy({ by: ["status"], where: { tank }, _count: { _all: true } });
+      return { location: site.location, tanks: site.tanks, processes: foldProcessStatusCounts(grouped) };
+    }),
+  );
+}
+
 export class DashboardService {
   static async getSummary(): Promise<DashboardSummary> {
     const [
@@ -104,10 +145,10 @@ export class DashboardService {
       operationalTanks,
       underOverhaulTanks,
       completedTanks,
+      inProgressTanks,
       underOverhaulByLocation,
       pendingRequests,
-      totalProcesses,
-      completedProcesses,
+      processes,
     ] = await Promise.all([
       pgsql.tank.count({ where: { deletedAt: null } }),
       pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.NON_OVERHAUL } }),
@@ -120,11 +161,21 @@ export class DashboardService {
           processes: { some: {}, none: { status: { not: ProcessStatusEnum.COMPLETED } } },
         },
       }),
+      // Work under way: something started, something still unfinished.
+      pgsql.tank.count({
+        where: {
+          ...OVERHAUL_TANK,
+          AND: [
+            { processes: { some: { status: { in: [ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED] } } } },
+            { processes: { some: { status: { not: ProcessStatusEnum.COMPLETED } } } },
+          ],
+        },
+      }),
       countUnderOverhaulTanksByLocation(),
       pgsql.inspectionRequest.count({ where: { status: { not: InspectionRequestStatusEnum.PASSED }, deletedAt: null } }),
-      pgsql.tankProcess.count({}),
-      pgsql.tankProcess.count({ where: { status: ProcessStatusEnum.COMPLETED } }),
+      countOverhaulProcessesByStatus(),
     ]);
+    const locations = await getLocationProgress(underOverhaulByLocation);
 
     return {
       tanks: {
@@ -132,9 +183,13 @@ export class DashboardService {
         operational: operationalTanks,
         underOverhaul: underOverhaulTanks,
         completed: completedTanks,
+        inProgress: inProgressTanks,
+        // The three tank states partition the tanks under overhaul.
+        notStarted: underOverhaulTanks - completedTanks - inProgressTanks,
         byLocation: underOverhaulByLocation,
       },
-      processes: { total: totalProcesses, completed: completedProcesses },
+      processes,
+      locations,
       inspectionRequests: { pending: pendingRequests },
     };
   }
