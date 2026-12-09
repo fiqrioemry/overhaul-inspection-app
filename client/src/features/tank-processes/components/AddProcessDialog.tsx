@@ -47,7 +47,7 @@ export default function AddProcessDialog({ open, onOpenChange, tankId }: AddProc
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fit>
         <form onSubmit={handleSubmit} className="flex max-h-[85vh] flex-col gap-4 p-4">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Add Process</DialogTitle>
@@ -88,10 +88,10 @@ export default function AddProcessDialog({ open, onOpenChange, tankId }: AddProc
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={pending}>
+            <Button type="button" variant="outline" className="h-11 w-full text-base sm:flex-1" onClick={() => handleOpenChange(false)} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || selected.length === 0}>
+            <Button type="submit" className="h-11 w-full text-base sm:flex-1" disabled={pending || selected.length === 0}>
               {pending ? "Adding..." : selected.length > 1 ? `Add ${selected.length} Processes` : "Add Process"}
             </Button>
           </DialogFooter>

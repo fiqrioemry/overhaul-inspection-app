@@ -37,9 +37,15 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  fit = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  /**
+   * Compact form dialog: centered, as wide as a form needs and only as tall as its content
+   * (capped at 90vh) instead of stretching over the whole viewport. Phones stay full screen.
+   */
+  fit?: boolean;
 }) {
   return (
     <DialogPortal>
@@ -58,6 +64,10 @@ function DialogContent({
           "duration-200",
           "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
           "data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+
+          // Every breakpoint the defaults above resize on is overridden, so the box is the same everywhere.
+          fit &&
+            "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90vh] sm:w-[min(95vw,34rem)] sm:max-w-none sm:-translate-x-1/2 sm:-translate-y-1/2 lg:inset-auto lg:left-1/2 lg:top-1/2 xl:h-auto xl:max-h-[90vh] xl:w-[min(95vw,34rem)]",
 
           className,
         )}

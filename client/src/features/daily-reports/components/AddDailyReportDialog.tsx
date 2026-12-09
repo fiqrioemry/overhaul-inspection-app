@@ -117,7 +117,7 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fit>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-4">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">Add Daily Report</DialogTitle>
@@ -173,11 +173,11 @@ export default function AddDailyReportDialog({ open, onOpenChange, tankId }: Add
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={createMutation.isPending}>
+            <Button type="button" variant="outline" className="h-11 w-full text-base sm:flex-1" onClick={() => handleOpenChange(false)} disabled={createMutation.isPending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            <Button type="submit" className="h-11 w-full text-base sm:flex-1" disabled={createMutation.isPending}>
+              {createMutation.isPending && <Loader2 className="h-4.5 w-4.5 animate-spin" />}
               Save
             </Button>
           </DialogFooter>
