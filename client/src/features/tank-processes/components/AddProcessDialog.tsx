@@ -34,7 +34,7 @@ export default function AddProcessDialog({ open, onOpenChange, tankId }: AddProc
     if (!open) form.reset({ processTemplateId: "" });
   }, [open]);
 
-  const options = [...available].sort((a, b) => a.sequenceOrder - b.sequenceOrder).map((t) => ({ label: `${t.code} — ${t.name}`, value: t.id }));
+  const options = [...available].sort((a, b) => a.sequenceOrder - b.sequenceOrder).map((t) => ({ label: `[${t.sequenceOrder}] ${t.name}`, value: t.id }));
   const noneAvailable = !isLoading && options.length === 0;
 
   function onSubmit(values: FormValues) {

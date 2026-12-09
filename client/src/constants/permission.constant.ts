@@ -30,9 +30,6 @@ export const PERMISSIONS = {
   FINDING_CLOSE: "finding.close",
   FINDING_DELETE: "finding.delete",
 
-  CHECKLIST_READ: "checklist.read",
-  CHECKLIST_UPDATE: "checklist.update",
-
   INSPECTION_REQUEST_CREATE: "inspection_request.create",
   INSPECTION_REQUEST_READ: "inspection_request.read",
   INSPECTION_REQUEST_REVIEW: "inspection_request.review",

@@ -174,7 +174,6 @@ export async function deleteTank(id: string): Promise<ResponseOK> {
 
 export interface AvailableProcessTemplate {
   id: string;
-  code: string;
   name: string;
   type: string;
   sequenceOrder: number;

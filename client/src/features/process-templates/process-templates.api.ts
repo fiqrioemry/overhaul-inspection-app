@@ -5,7 +5,6 @@ import type { ResponseSuccess, ResponseList, ResponseOK } from "@/types/response
 
 export interface ProcessTemplate {
   id: string;
-  code: string;
   name: string;
   type: string;
   sequenceOrder: number;
@@ -31,7 +30,7 @@ export interface ProcessDependency {
   requiredStatus: string;
   isRequired: boolean;
   applicabilityRule: string | null;
-  dependsOn: { id: string; code: string; name: string; sequenceOrder: number };
+  dependsOn: { id: string; name: string; sequenceOrder: number };
 }
 
 // The server returns the Prisma relation shape (`requiredProcessTemplate` /
@@ -43,7 +42,7 @@ interface RawProcessDependency {
   requiredStatus: string;
   isRequired: boolean;
   applicabilityRule: string | null;
-  requiredProcessTemplate: { id: string; code: string; name: string; sequenceOrder: number };
+  requiredProcessTemplate: { id: string; name: string; sequenceOrder: number };
 }
 
 function mapDependency(raw: RawProcessDependency): ProcessDependency {
@@ -67,7 +66,6 @@ export interface ListProcessTemplatesParams {
 }
 
 export interface CreateProcessTemplatePayload {
-  code: string;
   name: string;
   type: string;
   sequenceOrder: number;

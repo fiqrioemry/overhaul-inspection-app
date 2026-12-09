@@ -15,7 +15,6 @@ export const REQUIRED_STATUS_OPTIONS = [
 ];
 
 export const createProcessTemplateSchema = z.object({
-  code: z.string().min(1, "Code is required"),
   name: z.string().min(1, "Name is required"),
   type: z.enum(["WORK", "INSPECTION", "TEST", "NDT", "COATING", "COMMISSIONING"], {
     error: "Type is required",

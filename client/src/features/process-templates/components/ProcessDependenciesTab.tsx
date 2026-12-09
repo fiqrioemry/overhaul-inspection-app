@@ -34,7 +34,7 @@ export default function ProcessDependenciesTab({ processTemplateId }: ProcessDep
   const templateOptions = (allTemplates ?? [])
     .filter((t) => t.id !== processTemplateId)
     .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
-    .map((t) => ({ label: `[${t.sequenceOrder}] ${t.code} — ${t.name}`, value: t.id }));
+    .map((t) => ({ label: `[${t.sequenceOrder}] ${t.name}`, value: t.id }));
 
   const form = useForm<AddDependencyFormValues>({
     resolver: zodResolver(addDependencySchema),

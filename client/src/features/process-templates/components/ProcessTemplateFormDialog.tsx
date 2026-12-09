@@ -20,7 +20,6 @@ interface ProcessTemplateFormDialogProps {
 }
 
 const DEFAULT_VALUES: CreateProcessTemplateFormValues = {
-  code: "",
   name: "",
   type: "INSPECTION",
   sequenceOrder: 0,
@@ -42,7 +41,6 @@ export default function ProcessTemplateFormDialog({ open, onOpenChange, template
   useEffect(() => {
     if (template && isEdit) {
       form.reset({
-        code: template.code,
         name: template.name,
         type: template.type as CreateProcessTemplateFormValues["type"],
         sequenceOrder: template.sequenceOrder,
@@ -74,12 +72,8 @@ export default function ProcessTemplateFormDialog({ open, onOpenChange, template
             <DialogTitle>{isEdit ? "Edit Process Template" : "Add Process Template"}</DialogTitle>
           </DialogHeader>
 
-          <div className="grid grid-cols-2 gap-4">
-            <ShortTextField control={form.control} name="code" label="Code" placeholder="e.g. PT-001" />
-            <ShortTextField control={form.control} name="sequenceOrder" label="Sequence Order" placeholder="0" type="number" min={0} />
-          </div>
-
           <ShortTextField control={form.control} name="name" label="Name" placeholder="Process name" />
+          <ShortTextField control={form.control} name="sequenceOrder" label="Sequence Order" placeholder="0" type="number" min={0} />
           <SelectField control={form.control} name="type" label="Type" options={PROCESS_TYPE_OPTIONS} />
           <LongTextField control={form.control} name="applicabilityRule" label="Applicability Rule" placeholder="Optional rule" rows={2} />
 

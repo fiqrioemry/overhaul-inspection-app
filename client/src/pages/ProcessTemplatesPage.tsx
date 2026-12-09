@@ -145,7 +145,6 @@ export default function ProcessTemplatesPage() {
                 <thead className="border-b bg-muted/40">
                   <tr>
                     <th className="px-4 py-3 text-left font-medium w-12">Seq</th>
-                    <th className="px-4 py-3 text-left font-medium">Code</th>
                     <th className="px-4 py-3 text-left font-medium">Name</th>
                     <th className="px-4 py-3 text-left font-medium">Type</th>
                     <th className="px-4 py-3 text-left font-medium">Optional</th>
@@ -157,7 +156,6 @@ export default function ProcessTemplatesPage() {
                   {sortedItems.map((template) => (
                     <tr key={template.id} className="hover:bg-muted/20">
                       <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{template.sequenceOrder}</td>
-                      <td className="px-4 py-3 font-mono text-xs font-medium">{template.code}</td>
                       <td className="px-4 py-3">{template.name}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{template.type}</td>
                       <td className="px-4 py-3">

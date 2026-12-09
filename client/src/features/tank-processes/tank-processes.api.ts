@@ -7,7 +7,6 @@ export type ProcessStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
 export type ProcessType = "WORK" | "INSPECTION" | "TEST" | "NDT" | "COATING" | "COMMISSIONING";
 
 export interface ProcessTemplate {
-  code: string;
   isOptional: boolean;
   applicabilityRule: string | null;
 }
@@ -26,7 +25,7 @@ export interface TankProcessSummary {
   createdAt: string;
   updatedAt: string;
   processTemplate: ProcessTemplate;
-  _count: { checklistResults: number; findings: number };
+  _count: { findings: number };
 }
 
 export interface TankProcessDetail extends TankProcessSummary {
@@ -82,13 +81,6 @@ export async function updateProcessStatus(id: string, data: UpdateProcessStatusP
 
 export async function updateProcessDates(id: string, data: UpdateProcessDatesPayload): Promise<TankProcessDetail> {
   const res = await api.patch<ResponseSuccess<TankProcessDetail>>(`/processes/${id}/dates`, data);
-  return res.data.data!;
-}
-
-// Direct-completion shortcut: transitions NOT_STARTED/IN_PROGRESS straight to COMPLETED in one
-// call, bypassing the checklist requirements.
-export async function completeProcessDirect(id: string): Promise<TankProcessDetail> {
-  const res = await api.patch<ResponseSuccess<TankProcessDetail>>(`/processes/${id}/complete`, {});
   return res.data.data!;
 }
 

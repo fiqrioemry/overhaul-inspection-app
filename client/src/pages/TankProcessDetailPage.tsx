@@ -13,8 +13,6 @@ import EmptyState from "@/components/common/EmptyState";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import ProcessStatusBadge from "@/components/common/ProcessStatusBadge";
 import PermissionGate from "@/components/common/PermissionGate";
-import ChecklistTable from "@/features/checklist-results/components/ChecklistTable";
-import { useChecklistResults } from "@/features/checklist-results/checklist-results.query";
 import FindingFormDialog from "@/features/findings/components/FindingFormDialog";
 import FindingEditDialog from "@/features/findings/components/FindingEditDialog";
 import FindingStatusDialog from "@/features/findings/components/FindingStatusDialog";
@@ -73,7 +71,6 @@ export default function TankProcessDetailPage() {
   const updateStatus = useUpdateProcessStatus();
 
   const { data: findingsData } = useFindings({ tankProcessId: processId!, limit: 50, page: 1 });
-  const { data: checklistResults = [] } = useChecklistResults(processId!);
   const deleteFinding = useDeleteFinding();
   const bulkClose = useBulkCloseFindings();
 
@@ -118,8 +115,7 @@ export default function TankProcessDetailPage() {
   const DAILY_REPORT_BLOCKED_STATUSES: ProcessStatus[] = ["NOT_STARTED", "COMPLETED"];
   const canAddDailyReport = !DAILY_REPORT_BLOCKED_STATUSES.includes(process.status);
   const hasOpenFindings = (findingsData?.items ?? []).some((f) => f.status === "OPEN");
-  const hasUncheckedRequired = checklistResults.some((c) => c.status === "NOT_CHECKED" && c.isRequired);
-  const completeBlocked = nextStatus === "COMPLETED" && (hasOpenFindings || hasUncheckedRequired);
+  const completeBlocked = nextStatus === "COMPLETED" && hasOpenFindings;
 
   function handleStatusAdvance() {
     if (!nextStatus || !process) return;
@@ -140,7 +136,7 @@ export default function TankProcessDetailPage() {
 
       <PageHeader
         title={process.name}
-        description={`${process.processTemplate.code} · ${process.type}`}
+        description={process.type}
         action={
           <div className="flex items-center gap-2">
             {process.status !== "NOT_STARTED" && (
@@ -152,7 +148,7 @@ export default function TankProcessDetailPage() {
             )}
             {nextStatus && actionLabel && (
               <PermissionGate permission={actionPermission}>
-                <Button variant="outline" onClick={handleStatusAdvance} disabled={updateStatus.isPending || completeBlocked} title={completeBlocked ? "Pass all required checklist items and resolve OPEN findings before completing" : undefined}>
+                <Button variant="outline" onClick={handleStatusAdvance} disabled={updateStatus.isPending || completeBlocked} title={completeBlocked ? "Resolve all OPEN findings before completing" : undefined}>
                   {updateStatus.isPending ? "Saving..." : actionLabel}
                 </Button>
               </PermissionGate>
@@ -168,19 +164,13 @@ export default function TankProcessDetailPage() {
       {completeBlocked && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>
-            Cannot complete this process:
-            {hasUncheckedRequired && " required checklist items are not yet passed"}
-            {hasUncheckedRequired && hasOpenFindings && ", and"}
-            {hasOpenFindings && " there are OPEN findings that must be resolved"}.
-          </span>
+          <span>Cannot complete this process: there are OPEN findings that must be resolved.</span>
         </div>
       )}
 
       <Tabs defaultValue="overview">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="checklist">Checklist</TabsTrigger>
           <TabsTrigger value="findings">Findings {findingsData?.meta?.total ? <span className="ml-1 text-xs">({findingsData.meta.total})</span> : null}</TabsTrigger>
           <TabsTrigger value="daily-activity">Daily Activity {dailyReportsData?.meta?.total ? <span className="ml-1 text-xs">({dailyReportsData.meta.total})</span> : null}</TabsTrigger>
           {isTestType && <TabsTrigger value="test-records">Test Records {testRecords.length > 0 ? <span className="ml-1 text-xs">({testRecords.length})</span> : null}</TabsTrigger>}
@@ -189,7 +179,6 @@ export default function TankProcessDetailPage() {
         {/* OVERVIEW */}
         <TabsContent value="overview" className="mt-4">
           <div className="rounded-lg border p-4 space-y-3">
-            <InfoRow label="Process Code" value={<span className="font-mono">{process.processTemplate.code}</span>} />
             <InfoRow label="Process Name" value={process.name} />
             <InfoRow label="Type" value={process.type} />
             <InfoRow label="Sequence" value={process.sequenceOrder} />
@@ -199,11 +188,6 @@ export default function TankProcessDetailPage() {
             <InfoRow label="Completed At" value={process.finishDate ? format(new Date(process.finishDate), "dd MMM yyyy HH:mm") : null} />
             {process.remarks && <InfoRow label="Remarks" value={process.remarks} />}
           </div>
-        </TabsContent>
-
-        {/* CHECKLIST */}
-        <TabsContent value="checklist" className="mt-4">
-          <ChecklistTable processId={processId!} processStatus={process.status} />
         </TabsContent>
 
         {/* FINDINGS */}

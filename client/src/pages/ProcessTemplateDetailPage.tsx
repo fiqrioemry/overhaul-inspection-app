@@ -49,7 +49,6 @@ export default function ProcessTemplateDetailPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="font-mono text-xs text-muted-foreground">[{template.sequenceOrder}]</span>
-              <span className="font-mono text-sm text-muted-foreground">{template.code}</span>
               <Badge variant="outline" className="text-xs">{template.type}</Badge>
               {template.isOptional && <Badge variant="outline" className="text-xs">Optional</Badge>}
               <StatusBadge status={template.isActive ? "ACTIVE" : "INACTIVE"} />
@@ -90,10 +89,6 @@ export default function ProcessTemplateDetailPage() {
 
         <TabsContent value="overview" className="mt-4">
           <div className="grid grid-cols-2 gap-4 text-sm max-w-xl">
-            <div>
-              <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Code</p>
-              <p className="font-mono">{template.code}</p>
-            </div>
             <div>
               <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Type</p>
               <p>{template.type}</p>
