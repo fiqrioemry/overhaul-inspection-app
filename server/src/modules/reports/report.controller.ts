@@ -4,6 +4,7 @@ import { responseOK } from "@/utils/response";
 import { pgsql } from "@/lib/database";
 import { FileRepository } from "@/modules/files/file.repository";
 import { DailyReportRepository } from "@/modules/daily-reports/daily-report.repository";
+import { withProcessRef } from "@/modules/tank-processes/process-ref";
 
 export class ReportController {
   static async getDailyReportPrintData(c: Context) {
@@ -18,7 +19,8 @@ export class ReportController {
     });
     if (!report) throw new HTTPException(404, { message: "Daily report not found", cause: "REPORT_NOT_FOUND" });
     const attachments = await FileRepository.getFileRecordsByTargetId(id, "DAILY_REPORT");
-    return responseOK(c, "Print data retrieved successfully", { report, attachments });
+    const printable = { ...report, tankProcess: report.tankProcess ? withProcessRef(report.tankProcess) : null };
+    return responseOK(c, "Print data retrieved successfully", { report: printable, attachments });
   }
 
   static async getDailyReportsByDatePrintData(c: Context) {
@@ -48,7 +50,8 @@ export class ReportController {
       },
     });
     if (!request) throw new HTTPException(404, { message: "Inspection request not found", cause: "REQUEST_NOT_FOUND" });
-    return responseOK(c, "Print data retrieved successfully", { request });
+    const printable = { ...request, tankProcess: request.tankProcess ? withProcessRef(request.tankProcess) : null };
+    return responseOK(c, "Print data retrieved successfully", { request: printable });
   }
 
   static async getTestRecordPrintData(c: Context) {
@@ -67,6 +70,7 @@ export class ReportController {
     });
     if (!record) throw new HTTPException(404, { message: "Test record not found", cause: "TEST_RECORD_NOT_FOUND" });
     const attachments = await FileRepository.getFileRecordsByTargetId(id, "TEST_RECORD");
-    return responseOK(c, "Print data retrieved successfully", { record, attachments });
+    const printable = { ...record, tankProcess: record.tankProcess ? withProcessRef(record.tankProcess) : null };
+    return responseOK(c, "Print data retrieved successfully", { record: printable, attachments });
   }
 }

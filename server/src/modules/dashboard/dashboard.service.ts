@@ -15,6 +15,10 @@ import type {
   TanksByLocation,
   TestSummary,
 } from "./dashboard.types";
+import { flattenProcessRef, flattenProcessRefOrNull, processTemplateRefSelect } from "@/modules/tank-processes/process-ref";
+
+// A tank process carries no name of its own; it is read from its process template.
+const tankProcessSelect = { id: true, processTemplate: processTemplateRefSelect } as const;
 
 /**
  * The process a Tank Progress row names, resolved server-side so the client renders one value
@@ -151,12 +155,14 @@ export class DashboardService {
         createdAt: true,
         processes: {
           orderBy: { sequenceOrder: "asc" },
-          select: { id: true, name: true, type: true, sequenceOrder: true, status: true },
+          select: { id: true, sequenceOrder: true, status: true, processTemplate: processTemplateRefSelect },
         },
       },
     });
 
-    return tanks.map((tank) => {
+    return tanks.map(({ processes: rawProcesses, ...tankRest }) => {
+      const processes = rawProcesses.map(flattenProcessRef);
+      const tank = { ...tankRest, processes };
       const total = tank.processes.length;
       const completed = tank.processes.filter((p) => p.status === ProcessStatusEnum.COMPLETED).length;
       const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
@@ -189,7 +195,7 @@ export class DashboardService {
         take: limit,
         include: {
           tank: { select: { id: true, tankNo: true } },
-          tankProcess: { select: { id: true, name: true } },
+          tankProcess: { select: tankProcessSelect },
           inspector: { select: { id: true, name: true } },
           _count: { select: { attachments: true } },
         },
@@ -206,7 +212,7 @@ export class DashboardService {
         createdAt: r.createdAt,
         attachmentCount: r._count.attachments,
         tank: r.tank,
-        tankProcess: r.tankProcess,
+        tankProcess: flattenProcessRefOrNull(r.tankProcess),
         inspector: r.inspector,
       })),
     };
@@ -226,7 +232,7 @@ export class DashboardService {
         take: limit,
         include: {
           tank: { select: { id: true, tankNo: true } },
-          tankProcess: { select: { id: true, name: true } },
+          tankProcess: { select: tankProcessSelect },
           items: {
             orderBy: { sortOrder: "asc" },
             select: { id: true, objectType: true, objectName: true, quantity: true, unit: true, locationDetail: true },
@@ -246,7 +252,7 @@ export class DashboardService {
         createdAt: r.createdAt,
         executionParty: r.executionParty,
         tank: r.tank,
-        tankProcess: r.tankProcess,
+        tankProcess: flattenProcessRefOrNull(r.tankProcess),
         items: r.items,
       })),
     };
@@ -260,7 +266,7 @@ export class DashboardService {
         include: {
           inspectionRequest: { select: { id: true, requestNo: true, testType: true } },
           tankProcess: {
-            select: { id: true, name: true, tank: { select: { id: true, tankNo: true } } },
+            select: { id: true, processTemplate: processTemplateRefSelect, tank: { select: { id: true, tankNo: true } } },
           },
           createdByUser: { select: { id: true, name: true } },
         },
@@ -289,7 +295,7 @@ export class DashboardService {
     ]);
 
     return {
-      testRecords: { passed: passedTests, repair: repairTests, notStarted: notStartedTests, recent: recentTestRecords },
+      testRecords: { passed: passedTests, repair: repairTests, notStarted: notStartedTests, recent: recentTestRecords.map((r) => ({ ...r, tankProcess: flattenProcessRefOrNull(r.tankProcess) })) },
       inspectionRequests: {
         notStarted: reqNotStarted,
         inProcess: reqInProcess,

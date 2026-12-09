@@ -50,8 +50,6 @@ export class ProcessGenerationService {
         data: {
           tankId,
           processTemplateId: template.id,
-          name: template.name,
-          type: template.type,
           sequenceOrder: template.sequenceOrder,
           status: ProcessStatusEnum.NOT_STARTED,
         },

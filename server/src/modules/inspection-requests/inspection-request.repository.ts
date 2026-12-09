@@ -1,5 +1,13 @@
 import { pgsql } from "@/lib/database";
 import { Prisma, InspectionRequestStatusEnum, InspectionRequestTypeEnum } from "generated/prisma";
+import { flattenProcessRef, flattenProcessRefOrNull, processTemplateRefSelect } from "@/modules/tank-processes/process-ref";
+
+// name / type live on the process template; mapRequestProcess flattens them back.
+const tankProcessSelect = { id: true, processTemplate: processTemplateRefSelect } as const;
+
+function mapRequestProcess<T extends { tankProcess: { id: string; processTemplate: { name: string; type: any } } | null }>(request: T) {
+  return { ...request, tankProcess: flattenProcessRefOrNull(request.tankProcess) };
+}
 
 const itemSelect = {
   id: true,
@@ -39,7 +47,7 @@ const personnelSelect = {
 
 const detailInclude = {
   tank: { select: tankSelect },
-  tankProcess: { select: { id: true, name: true, type: true } },
+  tankProcess: { select: tankProcessSelect },
   requestedByUser: { select: { id: true, name: true, email: true } },
   executionCompany: { select: { id: true, name: true, type: true } },
   receivedByUser: { select: personnelSelect },
@@ -72,10 +80,11 @@ const detailInclude = {
 
 export class InspectionRequestRepository {
   static async findById(id: string) {
-    return pgsql.inspectionRequest.findFirst({
+    const request = await pgsql.inspectionRequest.findFirst({
       where: { id, deletedAt: null },
       include: detailInclude,
     });
+    return request ? mapRequestProcess(request) : null;
   }
 
   // Logo of the OWNER company, used as the inspection logo fallback on the
@@ -131,7 +140,7 @@ export class InspectionRequestRepository {
         orderBy: { createdAt: "desc" },
         include: {
           tank: { select: { id: true, tankNo: true } },
-          tankProcess: { select: { id: true, name: true } },
+          tankProcess: { select: tankProcessSelect },
           requestedByUser: { select: { id: true, name: true } },
           items: { select: { id: true } },
           testRecords: { select: { id: true, status: true } },
@@ -140,7 +149,7 @@ export class InspectionRequestRepository {
       pgsql.inspectionRequest.count({ where }),
     ]);
 
-    return { requests, total };
+    return { requests: requests.map(mapRequestProcess), total };
   }
 
   static async countForRequestNoSuffix(suffix: string) {
@@ -193,10 +202,11 @@ export class InspectionRequestRepository {
   }
 
   static async findTankProcessOptions(tankId: string) {
-    return pgsql.tankProcess.findMany({
+    const processes = await pgsql.tankProcess.findMany({
       where: { tankId },
-      select: { id: true, name: true, type: true, status: true },
+      select: { id: true, status: true, processTemplate: processTemplateRefSelect },
       orderBy: { sequenceOrder: "asc" },
     });
+    return processes.map(flattenProcessRef);
   }
 }

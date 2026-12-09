@@ -46,8 +46,6 @@ async function createTank(options: {
       data: {
         tankId: tank.id,
         processTemplateId: template.id,
-        name: `Dash Process ${index}`,
-        type: ProcessType.WORK,
         sequenceOrder: index + 1,
         status,
       },

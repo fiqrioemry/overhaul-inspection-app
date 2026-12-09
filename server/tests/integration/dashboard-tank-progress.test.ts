@@ -15,9 +15,9 @@ import type { TankProgressProcess } from "@/modules/dashboard/dashboard.types";
 const tankIds: string[] = [];
 const templateIds: string[] = [];
 
-async function createTemplate(sequenceOrder: number) {
+async function createTemplate(sequenceOrder: number, name = `Progress Template ${sequenceOrder} ${crypto.randomUUID()}`) {
   const template = await pgsql.processTemplate.create({
-    data: { name: `Progress Template ${sequenceOrder} ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder },
+    data: { name, type: ProcessType.WORK, sequenceOrder },
   });
   templateIds.push(template.id);
   return template.id;
@@ -33,9 +33,7 @@ async function createProcess(tankId: string, name: string, sequenceOrder: number
   return pgsql.tankProcess.create({
     data: {
       tankId,
-      processTemplateId: await createTemplate(sequenceOrder),
-      name,
-      type: ProcessType.WORK,
+      processTemplateId: await createTemplate(sequenceOrder, name),
       sequenceOrder,
       status,
       startDate: new Date("2026-01-01T08:00:00Z"),

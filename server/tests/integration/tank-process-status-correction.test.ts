@@ -62,8 +62,6 @@ async function createProcess(
     data: {
       tankId,
       processTemplateId: options.templateId ?? templateId,
-      name: "Status Correction Test Process",
-      type: ProcessType.WORK,
       sequenceOrder: options.sequenceOrder ?? 1,
       status,
       startDate: options.startDate ?? null,

@@ -1,5 +1,6 @@
 import { pgsql } from "@/lib/database";
 import { Prisma } from "generated/prisma";
+import { flattenProcessRefOrNull, processTemplateRefSelect } from "@/modules/tank-processes/process-ref";
 
 const attachmentSelect = {
   id: true,
@@ -16,9 +17,8 @@ const baseInclude = {
   tankProcess: {
     select: {
       id: true,
-      name: true,
-      type: true,
       status: true,
+      processTemplate: processTemplateRefSelect,
       tank: { select: { id: true, tankNo: true } },
     },
   },
@@ -30,29 +30,37 @@ const baseInclude = {
   },
 } satisfies Prisma.TestRecordInclude;
 
+// name / type live on the process template; mapRecordProcess flattens them back.
+function mapRecordProcess<T extends { tankProcess: { processTemplate: { name: string; type: any } } | null }>(record: T) {
+  return { ...record, tankProcess: flattenProcessRefOrNull(record.tankProcess) };
+}
+
 export class TestRecordRepository {
   static async create(data: Prisma.TestRecordCreateInput) {
     return pgsql.testRecord.create({ data });
   }
 
   static async findById(id: string) {
-    return pgsql.testRecord.findUnique({ where: { id }, include: baseInclude });
+    const record = await pgsql.testRecord.findUnique({ where: { id }, include: baseInclude });
+    return record ? mapRecordProcess(record) : null;
   }
 
   static async findByRequest(inspectionRequestId: string) {
-    return pgsql.testRecord.findMany({
+    const records = await pgsql.testRecord.findMany({
       where: { inspectionRequestId },
       orderBy: { createdAt: "asc" },
       include: baseInclude,
     });
+    return records.map(mapRecordProcess);
   }
 
   static async findByTankProcess(tankProcessId: string) {
-    return pgsql.testRecord.findMany({
+    const records = await pgsql.testRecord.findMany({
       where: { tankProcessId },
       orderBy: { createdAt: "desc" },
       include: baseInclude,
     });
+    return records.map(mapRecordProcess);
   }
 
   static async update(id: string, data: Prisma.TestRecordUpdateInput) {

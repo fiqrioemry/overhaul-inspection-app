@@ -6,6 +6,7 @@ import { TankRepository } from "./tank.repository";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
 import { FileService } from "@/modules/files/file.service";
 import { ProcessGenerationService } from "@/services/process-generation.service";
+import { withProcessRef } from "@/modules/tank-processes/process-ref";
 import { CreateTankRequest, ListTanksQuery, UpdateTankRequest } from "./tank.schema";
 import type { TankListItem, TankListResult } from "./tank.types";
 
@@ -189,7 +190,8 @@ export class TankService {
 
   static async getTankProcesses(id: string) {
     await this.getTankById(id);
-    return TankRepository.findProcesses(id);
+    const processes = await TankRepository.findProcesses(id);
+    return processes.map(withProcessRef);
   }
 
   // Populates missing processes on an existing tank. Idempotent (unique [tankId,

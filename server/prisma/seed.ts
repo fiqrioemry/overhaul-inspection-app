@@ -709,8 +709,6 @@ async function main() {
         data: {
           tankId: overhaulTank.id,
           processTemplateId: template.id,
-          name: template.name,
-          type: template.type,
           sequenceOrder: template.sequenceOrder,
           status: ProcessStatusEnum.NOT_STARTED,
         },

@@ -52,8 +52,6 @@ async function createProcess(tankId: string, status: ProcessStatusEnum, startDat
     data: {
       tankId,
       processTemplateId: templateId,
-      name: "Direct Complete Test Process",
-      type: ProcessType.WORK,
       sequenceOrder: 1,
       status,
       startDate,
@@ -118,8 +116,6 @@ describe("TankProcessService.completeDirect", () => {
       data: {
         tankId: tank.id,
         processTemplateId: secondTemplateId,
-        name: "Outstanding Process",
-        type: ProcessType.WORK,
         sequenceOrder: 2,
         status: ProcessStatusEnum.NOT_STARTED,
       },

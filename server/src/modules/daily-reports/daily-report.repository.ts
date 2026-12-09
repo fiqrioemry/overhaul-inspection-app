@@ -1,5 +1,6 @@
 import { pgsql } from "@/lib/database";
 import { Prisma } from "generated/prisma";
+import { flattenProcessRef, flattenProcessRefOrNull, processTemplateRefSelect } from "@/modules/tank-processes/process-ref";
 
 const attachmentSelect = {
   id: true,
@@ -10,6 +11,13 @@ const attachmentSelect = {
   createdAt: true,
 } as const;
 
+// name / type live on the process template; mapReportProcess flattens them back.
+const tankProcessSelect = { id: true, processTemplate: processTemplateRefSelect } as const;
+
+function mapReportProcess<T extends { tankProcess: { id: string; processTemplate: { name: string; type: any } } | null }>(report: T) {
+  return { ...report, tankProcess: flattenProcessRefOrNull(report.tankProcess) };
+}
+
 const tankSelect = {
   id: true,
   tankNo: true,
@@ -18,11 +26,11 @@ const tankSelect = {
 
 export class DailyReportRepository {
   static async findById(id: string) {
-    return pgsql.dailyReport.findFirst({
+    const report = await pgsql.dailyReport.findFirst({
       where: { id, deletedAt: null },
       include: {
         tank: { select: tankSelect },
-        tankProcess: { select: { id: true, name: true, type: true } },
+        tankProcess: { select: tankProcessSelect },
         inspector: { select: { id: true, name: true } },
         attachments: {
           where: { deletedAt: null },
@@ -31,6 +39,7 @@ export class DailyReportRepository {
         },
       },
     });
+    return report ? mapReportProcess(report) : null;
   }
 
   /**
@@ -100,7 +109,7 @@ export class DailyReportRepository {
         orderBy: [{ [orderBy]: sortBy }, { createdAt: sortBy }],
         include: {
           tank: { select: tankSelect },
-          tankProcess: { select: { id: true, name: true } },
+          tankProcess: { select: tankProcessSelect },
           inspector: { select: { id: true, name: true } },
           attachments: {
             where: { deletedAt: null },
@@ -111,7 +120,7 @@ export class DailyReportRepository {
       }),
       pgsql.dailyReport.count({ where }),
     ]);
-    return { reports, total };
+    return { reports: reports.map(mapReportProcess), total };
   }
 
   // The inspecting organisation is effectively a singleton in this internal SSIE app, so
@@ -125,11 +134,11 @@ export class DailyReportRepository {
   }
 
   static async findByTankAndDate(tankId: string, date: string) {
-    return pgsql.dailyReport.findMany({
+    const reports = await pgsql.dailyReport.findMany({
       where: { tankId, reportDate: new Date(date), deletedAt: null },
       include: {
         tank: { select: tankSelect },
-        tankProcess: { select: { id: true, name: true, type: true } },
+        tankProcess: { select: tankProcessSelect },
         inspector: { select: { id: true, name: true } },
         attachments: {
           where: { deletedAt: null },
@@ -139,6 +148,7 @@ export class DailyReportRepository {
       },
       orderBy: { createdAt: "asc" },
     });
+    return reports.map(mapReportProcess);
   }
 
   static async update(id: string, data: Prisma.DailyReportUpdateInput) {
@@ -158,10 +168,11 @@ export class DailyReportRepository {
   }
 
   static async findTankProcessOptions(tankId: string) {
-    return pgsql.tankProcess.findMany({
+    const processes = await pgsql.tankProcess.findMany({
       where: { tankId },
-      select: { id: true, name: true, type: true, status: true },
+      select: { id: true, status: true, processTemplate: processTemplateRefSelect },
       orderBy: { sequenceOrder: "asc" },
     });
+    return processes.map(flattenProcessRef);
   }
 }

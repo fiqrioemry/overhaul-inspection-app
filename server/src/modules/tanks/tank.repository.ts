@@ -71,7 +71,7 @@ export class TankRepository {
       where: { tankId },
       orderBy: { sequenceOrder: "asc" },
       include: {
-        processTemplate: { select: { isOptional: true, applicabilityRule: true } },
+        processTemplate: { select: { name: true, type: true, isOptional: true, applicabilityRule: true } },
       },
     });
   }

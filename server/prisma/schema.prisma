@@ -612,12 +612,12 @@ model TankAttachment {
   @@map("tank_attachments")
 }
 
+// name / type are NOT stored here: a TankProcess always reads them from its ProcessTemplate, so
+// renaming a template renames every tank's process while status/dates/remarks stay per tank.
 model TankProcess {
   id                String            @id @default(cuid())
   tankId            String            @map("tank_id")
   processTemplateId String            @map("process_template_id")
-  name              String
-  type              ProcessType
   sequenceOrder     Int               @map("sequence_order")
   status            ProcessStatusEnum @default(NOT_STARTED)
   startDate         DateTime?         @map("start_date")

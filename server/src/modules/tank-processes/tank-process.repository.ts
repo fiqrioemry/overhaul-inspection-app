@@ -1,5 +1,6 @@
 import { pgsql } from "@/lib/database";
 import { Prisma, ProcessStatusEnum } from "generated/prisma";
+import { processTemplateRefSelect } from "./process-ref";
 
 export class TankProcessRepository {
   static async findById(id: string) {
@@ -31,7 +32,7 @@ export class TankProcessRepository {
   }
 
   static async updateStatus(id: string, data: Prisma.TankProcessUpdateInput) {
-    return pgsql.tankProcess.update({ where: { id }, data });
+    return pgsql.tankProcess.update({ where: { id }, data, include: { processTemplate: processTemplateRefSelect } });
   }
 
   // Conditional (compare-and-set) status write: the WHERE carries the expected status, so a row
@@ -48,11 +49,11 @@ export class TankProcessRepository {
   }
 
   static async updateResult(id: string, data: Prisma.TankProcessUpdateInput) {
-    return pgsql.tankProcess.update({ where: { id }, data });
+    return pgsql.tankProcess.update({ where: { id }, data, include: { processTemplate: processTemplateRefSelect } });
   }
 
   static async updateDates(id: string, data: Pick<Prisma.TankProcessUncheckedUpdateInput, "startDate" | "finishDate">) {
-    return pgsql.tankProcess.update({ where: { id }, data });
+    return pgsql.tankProcess.update({ where: { id }, data, include: { processTemplate: processTemplateRefSelect } });
   }
 
   // Hard delete — TankProcess has no deletedAt column.

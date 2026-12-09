@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { pgsql } from "@/lib/database";
 import { Prisma, ProcessStatusEnum } from "generated/prisma";
 import { TankProcessRepository } from "./tank-process.repository";
+import { flattenProcessRef, withProcessRef } from "./process-ref";
 import { UserRepository } from "@/modules/users/user.repository";
 import { tankProcessAction, tankProcessErrorMessage } from "@/config/constant/tank-process.constant";
 import { UpdateProcessStatusRequest, UpdateProcessDatesRequest, CorrectProcessStatusRequest } from "./tank-process.schema";
@@ -48,7 +49,7 @@ export class TankProcessService {
     if (!process) {
       throw new HTTPException(404, { message: "Process not found", cause: "PROCESS_NOT_FOUND" });
     }
-    return process;
+    return withProcessRef(process);
   }
 
   static async updateStatus(id: string, data: UpdateProcessStatusRequest) {
@@ -66,12 +67,13 @@ export class TankProcessService {
     }
 
     const now = new Date();
-    return TankProcessRepository.updateStatus(id, {
+    const updated = await TankProcessRepository.updateStatus(id, {
       status: data.status,
       ...(data.status === ProcessStatusEnum.IN_PROGRESS && !process.startDate && { startDate: data.startDate ? new Date(data.startDate) : now }),
       ...(data.finishDate !== undefined ? { finishDate: data.finishDate ? new Date(data.finishDate) : null } : data.status === ProcessStatusEnum.COMPLETED && { finishDate: now }),
       ...(data.remarks && { remarks: data.remarks }),
     });
+    return flattenProcessRef(updated);
   }
 
   // Direct-completion shortcut: transitions NOT_STARTED / IN_PROGRESS
@@ -85,7 +87,7 @@ export class TankProcessService {
     // Idempotent: retrying an already-completed process returns its current state unchanged
     // instead of erroring, so a duplicate/replayed request never overwrites the original completedAt.
     if (process.status === ProcessStatusEnum.COMPLETED) {
-      return process;
+      return withProcessRef(process);
     }
 
     if (!DIRECT_COMPLETE_ELIGIBLE_STATUSES.includes(process.status)) {
@@ -96,11 +98,12 @@ export class TankProcessService {
     }
 
     const now = new Date();
-    return TankProcessRepository.updateStatus(id, {
+    const completed = await TankProcessRepository.updateStatus(id, {
       status: ProcessStatusEnum.COMPLETED,
       startDate: process.startDate ?? now,
       finishDate: now,
     });
+    return flattenProcessRef(completed);
   }
 
   /**
@@ -190,10 +193,11 @@ export class TankProcessService {
       });
     }
 
-    return TankProcessRepository.updateDates(id, {
+    const updated = await TankProcessRepository.updateDates(id, {
       startDate: new Date(data.startDate),
       finishDate: data.finishDate ? new Date(data.finishDate) : null,
     });
+    return flattenProcessRef(updated);
   }
 
   // Removes a mistakenly-added process from a tank's workflow. Only allowed while the
