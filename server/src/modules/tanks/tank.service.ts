@@ -196,11 +196,16 @@ export class TankService {
 
   // Populates missing processes on an existing tank. Idempotent (unique [tankId,
   // processTemplateId]). With processTemplateIds omitted it generates the default set; with it
-  // provided it generates exactly those templates — this backs the "Add Process" action.
+  // provided it generates exactly those templates (any number of them, in one transaction) —
+  // this backs the "Add Process" action. Templates that are unknown, inactive or already on the
+  // tank are skipped, so `generated` can be lower than `requested`.
   static async generateProcesses(id: string, processTemplateIds?: string[]) {
     await this.getTankById(id);
+    if (processTemplateIds && processTemplateIds.length === 0) {
+      throw new HTTPException(422, { message: "Select at least one process", cause: "NO_PROCESS_SELECTED" });
+    }
     const generated = await pgsql.$transaction((tx) => ProcessGenerationService.generateProcessesForTank(tx, id, processTemplateIds));
-    return { generated };
+    return { generated, requested: processTemplateIds ? new Set(processTemplateIds).size : null };
   }
 
   // Candidate templates for the "Add Process" action: active templates not already on the tank.

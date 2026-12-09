@@ -51,8 +51,14 @@ export const listTanksQuery = z.object({
 export type ListTanksQuery = z.infer<typeof listTanksQuery>;
 
 export const generateTankProcessesRequest = z.object({
-  // Omitted/empty = generate the default set (templates without an applicabilityRule).
-  // Provided = generate exactly these templates (e.g. adding one process at a time).
-  processTemplateIds: z.array(z.string()).optional(),
+  // Omitted = generate the default set (templates without an applicabilityRule).
+  // Provided = generate exactly these templates — one or many at once ("Add Process" with
+  // several boxes ticked). An explicit empty list is rejected rather than read as "defaults",
+  // so an empty selection can never silently add the whole default workflow.
+  processTemplateIds: z
+    .array(z.string().min(1))
+    .min(1, "Select at least one process")
+    .transform((ids) => [...new Set(ids)])
+    .optional(),
 });
 export type GenerateTankProcessesRequest = z.infer<typeof generateTankProcessesRequest>;

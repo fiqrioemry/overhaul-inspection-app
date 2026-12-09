@@ -12,6 +12,7 @@ import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { pgsql } from "@/lib/database";
 import { ProcessStatusEnum, ProcessType, RoleEnum, TankCategoryEnum } from "generated/prisma";
 import { TankService } from "@/modules/tanks/tank.service";
+import { generateTankProcessesRequest } from "@/modules/tanks/tank.schema";
 
 const tankIds: string[] = [];
 const templateIds: string[] = [];
@@ -85,6 +86,36 @@ describe("TankService.generateProcesses / getAvailableTemplates", () => {
     const after = await TankService.getAvailableTemplates(tank.id);
     expect(after.some((t) => t.id === template.id)).toBe(false);
     expect(await pgsql.tankProcess.count({ where: { tankId: tank.id } })).toBe(1);
+  });
+
+  test("several templates can be added in one request, keeping template order", async () => {
+    const created = [];
+    for (const sequenceOrder of [9993, 9991, 9992]) {
+      const template = await pgsql.processTemplate.create({
+        data: { name: `Generation Bulk ${sequenceOrder} ${crypto.randomUUID()}`, type: ProcessType.WORK, sequenceOrder },
+      });
+      templateIds.push(template.id);
+      created.push(template);
+    }
+    const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);
+
+    const result = await TankService.generateProcesses(tank.id, [...created.map((t) => t.id), created[0]!.id, "does-not-exist"]);
+    expect(result).toEqual({ generated: 3, requested: 4 });
+
+    const processes = await pgsql.tankProcess.findMany({ where: { tankId: tank.id }, orderBy: { sequenceOrder: "asc" } });
+    expect(processes.map((p) => p.sequenceOrder)).toEqual([9991, 9992, 9993]);
+
+    // Replaying the same selection adds nothing.
+    const again = await TankService.generateProcesses(tank.id, created.map((t) => t.id));
+    expect(again.generated).toBe(0);
+  });
+
+  test("an empty selection is rejected instead of generating the default set", async () => {
+    const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);
+    await expect(TankService.generateProcesses(tank.id, [])).rejects.toMatchObject({ status: 422 });
+    expect(await pgsql.tankProcess.count({ where: { tankId: tank.id } })).toBe(0);
+    expect(generateTankProcessesRequest.safeParse({ processTemplateIds: [] }).success).toBe(false);
+    expect(generateTankProcessesRequest.safeParse({}).success).toBe(true);
   });
 
   test("an unknown tank is a 404", async () => {
