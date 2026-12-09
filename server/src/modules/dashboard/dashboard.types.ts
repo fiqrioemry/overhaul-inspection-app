@@ -19,14 +19,13 @@ export interface DashboardSummary {
     /** Tanks currently in overhaul (Tank.category = OVERHAUL). */
     underOverhaul: number;
     /**
-     * Tanks whose overhaul is finished: at least one non-deleted TankProject with
-     * status COMPLETED. Tank.category has no COMPLETED member, so project status is the authoritative source for "overhaul done".
+     * Overhaul tanks whose workflow is finished: at least one process and every process COMPLETED.
+     * Tank.category has no COMPLETED member, so process status is the authoritative source for "overhaul done".
      */
     completed: number;
     /** The `underOverhaul` count split per site; its values sum to `underOverhaul`. */
     byLocation: TanksByLocation;
   };
-  projects: { total: number; active: number; completed: number; overdue: number };
   processes: { total: number; completed: number };
   findings: { open: number; critical: number };
   inspectionRequests: { pending: number };
@@ -52,22 +51,20 @@ export interface TankProgressDisplayProcess {
   status: string;
 }
 
-// One progress row = one TankProject (engagement), not a tank.
+// One progress row = one overhaul tank.
 export interface TankProgressItem {
   id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-  startDate: Date | null;
-  estimatedFinishDate: Date | null;
+  tankNo: string;
+  location: string | null;
+  service: string | null;
+  category: string;
+  qcInspector: string | null;
+  contractorName: string | null;
   createdAt: Date;
-  tank: { id: string; tankNo: string } | null;
-  contractorCompany: { id: string; name: string } | null;
-  inspectionCompany: { id: string; name: string } | null;
   processes: TankProgressProcess[];
   _count: { findings: number };
   progress: number;
-  /** True when the project has at least one process and every one of them is COMPLETED. */
+  /** True when the tank has at least one process and every one of them is COMPLETED. */
   allProcessesCompleted: boolean;
   displayProcess: TankProgressDisplayProcess | null;
 }
@@ -155,7 +152,7 @@ export interface TestSummary {
       result: string;
       createdAt: Date;
       inspectionRequest: { id: string; requestNo: string; testType: string } | null;
-      tankProcess: { id: string; name: string; project: { id: string; tank: { id: string; tankNo: string } } } | null;
+      tankProcess: { id: string; name: string; tank: { id: string; tankNo: string } } | null;
       createdByUser: { id: string; name: string } | null;
     }[];
   };

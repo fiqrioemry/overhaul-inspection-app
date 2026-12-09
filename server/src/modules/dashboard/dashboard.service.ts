@@ -5,7 +5,6 @@ import {
   ProcessStatusEnum,
   TankCategoryEnum,
   TankLocationEnum,
-  TankProjectStatusEnum,
 } from "generated/prisma";
 import type {
   DailyActivitySummary,
@@ -18,20 +17,6 @@ import type {
   TanksByLocation,
   TestSummary,
 } from "./dashboard.types";
-
-const ACTIVE_PROJECT_STATUSES: TankProjectStatusEnum[] = [
-  TankProjectStatusEnum.PLANNED,
-  TankProjectStatusEnum.IN_PROGRESS,
-  TankProjectStatusEnum.ON_HOLD,
-];
-
-/**
- * Projects listed in the Tank Progress table. COMPLETED is included alongside the active
- * statuses: a project now completes automatically once its last process does (see
- * reconcileProjectStatusFromProcesses), and dropping it from the table at that moment would
- * hide the finished work the row exists to report. CANCELLED stays out.
- */
-const TANK_PROGRESS_PROJECT_STATUSES: TankProjectStatusEnum[] = [...ACTIVE_PROJECT_STATUSES, TankProjectStatusEnum.COMPLETED];
 
 /**
  * The process a Tank Progress row names, resolved server-side so the client renders one value
@@ -118,10 +103,6 @@ export class DashboardService {
       underOverhaulTanks,
       completedTanks,
       underOverhaulByLocation,
-      totalProjects,
-      activeProjects,
-      completedProjects,
-      overdueProjects,
       openFindings,
       criticalFindings,
       pendingRequests,
@@ -131,21 +112,15 @@ export class DashboardService {
       pgsql.tank.count({ where: { deletedAt: null } }),
       pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.NON_OVERHAUL } }),
       pgsql.tank.count({ where: { deletedAt: null, category: TankCategoryEnum.OVERHAUL } }),
-      // Single EXISTS-style count — no per-tank round trip.
+      // Overhaul tanks with at least one process where no process is left unfinished.
       pgsql.tank.count({
-        where: { deletedAt: null, projects: { some: { deletedAt: null, status: TankProjectStatusEnum.COMPLETED } } },
-      }),
-      countUnderOverhaulTanksByLocation(),
-      pgsql.tankProject.count({ where: { deletedAt: null } }),
-      pgsql.tankProject.count({ where: { deletedAt: null, status: { in: ACTIVE_PROJECT_STATUSES } } }),
-      pgsql.tankProject.count({ where: { deletedAt: null, status: TankProjectStatusEnum.COMPLETED } }),
-      pgsql.tankProject.count({
         where: {
           deletedAt: null,
-          estimatedFinishDate: { lt: new Date() },
-          status: { notIn: [TankProjectStatusEnum.COMPLETED, TankProjectStatusEnum.CANCELLED] },
+          category: TankCategoryEnum.OVERHAUL,
+          processes: { some: {}, none: { status: { not: ProcessStatusEnum.COMPLETED } } },
         },
       }),
+      countUnderOverhaulTanksByLocation(),
       pgsql.finding.count({ where: { status: FindingStatusEnum.OPEN, deletedAt: null } }),
       pgsql.finding.count({ where: { status: FindingStatusEnum.OPEN, severity: "CRITICAL", deletedAt: null } }),
       pgsql.inspectionRequest.count({ where: { status: { not: InspectionRequestStatusEnum.PASSED }, deletedAt: null } }),
@@ -161,7 +136,6 @@ export class DashboardService {
         completed: completedTanks,
         byLocation: underOverhaulByLocation,
       },
-      projects: { total: totalProjects, active: activeProjects, completed: completedProjects, overdue: overdueProjects },
       processes: { total: totalProcesses, completed: completedProcesses },
       findings: { open: openFindings, critical: criticalFindings },
       inspectionRequests: { pending: pendingRequests },
@@ -169,43 +143,37 @@ export class DashboardService {
   }
 
   static async getTankProgress(): Promise<TankProgressItem[]> {
-    const projects = await pgsql.tankProject.findMany({
-      where: { deletedAt: null, status: { in: TANK_PROGRESS_PROJECT_STATUSES }, tank: { deletedAt: null } },
+    const tanks = await pgsql.tank.findMany({
+      where: { deletedAt: null, category: TankCategoryEnum.OVERHAUL },
       orderBy: { createdAt: "desc" },
       take: 50,
-      include: {
-        tank: { select: { id: true, tankNo: true } },
-        contractorCompany: { select: { id: true, name: true } },
-        inspectionCompany: { select: { id: true, name: true } },
+      select: {
+        id: true,
+        tankNo: true,
+        location: true,
+        service: true,
+        category: true,
+        qcInspector: true,
+        contractorName: true,
+        createdAt: true,
         processes: {
           orderBy: { sequenceOrder: "asc" },
           select: { id: true, name: true, type: true, sequenceOrder: true, status: true },
         },
-        _count: { select: { findings: true } },
+        _count: { select: { findings: { where: { deletedAt: null } } } },
       },
     });
 
-    return projects.map((project) => {
-      const total = project.processes.length;
-      const completed = project.processes.filter((p) => p.status === ProcessStatusEnum.COMPLETED).length;
+    return tanks.map((tank) => {
+      const total = tank.processes.length;
+      const completed = tank.processes.filter((p) => p.status === ProcessStatusEnum.COMPLETED).length;
       const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
       const allProcessesCompleted = total > 0 && completed === total;
       return {
-        id: project.id,
-        projectNo: project.projectNo,
-        type: project.type,
-        status: project.status,
-        startDate: project.startDate,
-        estimatedFinishDate: project.estimatedFinishDate,
-        createdAt: project.createdAt,
-        tank: project.tank,
-        contractorCompany: project.contractorCompany,
-        inspectionCompany: project.inspectionCompany,
-        processes: project.processes,
-        _count: project._count,
+        ...tank,
         progress,
         allProcessesCompleted,
-        displayProcess: resolveDisplayProcess(project.processes),
+        displayProcess: resolveDisplayProcess(tank.processes),
       };
     });
   }
@@ -331,11 +299,7 @@ export class DashboardService {
         include: {
           inspectionRequest: { select: { id: true, requestNo: true, testType: true } },
           tankProcess: {
-            select: {
-              id: true,
-              name: true,
-              project: { select: { id: true, tank: { select: { id: true, tankNo: true } } } },
-            },
+            select: { id: true, name: true, tank: { select: { id: true, tankNo: true } } },
           },
           createdByUser: { select: { id: true, name: true } },
         },

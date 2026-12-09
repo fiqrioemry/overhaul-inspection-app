@@ -7,13 +7,6 @@ export interface PaginationMeta {
   hasPreviousPage: boolean;
 }
 
-export interface TankActiveProjectRef {
-  id: string;
-  projectNo: string;
-  type: string;
-  status: string;
-}
-
 export interface TankListItem {
   id: string;
   tankNo: string;
@@ -28,8 +21,7 @@ export interface TankListItem {
   shellCourseCount: number | null;
   createdAt: Date;
   updatedAt: Date;
-  activeProject: TankActiveProjectRef | null;
-  _count: { projects: number; findings: number };
+  _count: { processes: number; findings: number };
 }
 
 export interface TankShellCourse {
@@ -66,7 +58,7 @@ export interface TankDetail {
   createdByUser: { id: string; name: string } | null;
   shellCourses: TankShellCourse[];
   attachments: TankAttachment[];
-  _count: { projects: number; findings: number; dailyReports: number };
+  _count: { processes: number; findings: number; dailyReports: number };
 }
 
 export interface TankProcessSummaryItem {

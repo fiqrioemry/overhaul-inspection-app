@@ -118,8 +118,6 @@ enum ProcessResultEnum {
 
 enum ProcessStatusEnum {
   NOT_STARTED
-  WAITING_REVIEW
-  REVIEWED
   IN_PROGRESS
   COMPLETED
 }
@@ -237,21 +235,6 @@ enum TankCategoryEnum {
   NON_OVERHAUL
 }
 
-enum TankProjectTypeEnum {
-  NEW_BUILD
-  OVERHAUL
-  REPAIR
-  ROUTINE_INSPECTION
-}
-
-enum TankProjectStatusEnum {
-  PLANNED
-  IN_PROGRESS
-  ON_HOLD
-  COMPLETED
-  CANCELLED
-}
-
 // ─── Auth Models ─────────────────────────────────────────────────────────────
 
 model User {
@@ -282,19 +265,18 @@ model User {
   activities           UserActivityLog[]
   oauthAccounts        OAuthAccount[]
 
-  createdTanks        Tank[]              @relation("TankCreatedBy")
-  createdTankProjects TankProject[]       @relation("TankProjectCreatedBy")
-  requestedReviews    InspectionRequest[] @relation("InspectionRequestRequestedBy")
-  receivedRequests    InspectionRequest[] @relation("InspectionRequestReceivedBy")
-  preparedRequests    InspectionRequest[] @relation("InspectionRequestPreparedBy")
-  approvedRequests    InspectionRequest[] @relation("InspectionRequestApprovedBy")
-  createdFindings     Finding[]           @relation("FindingCreatedBy")
-  closedFindings      Finding[]           @relation("FindingClosedBy")
-  checkedChecklists   ChecklistResult[]   @relation("ChecklistCheckedBy")
-  createdTestRecords  TestRecord[]        @relation("TestRecordCreatedBy")
-  dailyReports        DailyReport[]       @relation("DailyReportInspector")
-  avatarFile          FileStorage?        @relation("UserAvatar", fields: [avatarFileStorageId], references: [id], onDelete: SetNull)
-  company             Company?            @relation("CompanyUsers", fields: [companyId], references: [id], onDelete: SetNull)
+  createdTanks       Tank[]              @relation("TankCreatedBy")
+  requestedReviews   InspectionRequest[] @relation("InspectionRequestRequestedBy")
+  receivedRequests   InspectionRequest[] @relation("InspectionRequestReceivedBy")
+  preparedRequests   InspectionRequest[] @relation("InspectionRequestPreparedBy")
+  approvedRequests   InspectionRequest[] @relation("InspectionRequestApprovedBy")
+  createdFindings    Finding[]           @relation("FindingCreatedBy")
+  closedFindings     Finding[]           @relation("FindingClosedBy")
+  checkedChecklists  ChecklistResult[]   @relation("ChecklistCheckedBy")
+  createdTestRecords TestRecord[]        @relation("TestRecordCreatedBy")
+  dailyReports       DailyReport[]       @relation("DailyReportInspector")
+  avatarFile         FileStorage?        @relation("UserAvatar", fields: [avatarFileStorageId], references: [id], onDelete: SetNull)
+  company            Company?            @relation("CompanyUsers", fields: [companyId], references: [id], onDelete: SetNull)
 
   @@index([email])
   @@index([role])
@@ -442,11 +424,9 @@ model Company {
   updatedAt         DateTime    @updatedAt @map("updated_at")
   deletedAt         DateTime?   @map("deleted_at")
 
-  logoFile           FileStorage?        @relation("CompanyLogo", fields: [logoFileStorageId], references: [id], onDelete: SetNull)
-  contractorProjects TankProject[]       @relation("TankProjectContractor")
-  inspectionProjects TankProject[]       @relation("TankProjectInspectionCompany")
-  users              User[]              @relation("CompanyUsers")
-  executionRequests  InspectionRequest[] @relation("InspectionRequestExecutionCompany")
+  logoFile          FileStorage?        @relation("CompanyLogo", fields: [logoFileStorageId], references: [id], onDelete: SetNull)
+  users             User[]              @relation("CompanyUsers")
+  executionRequests InspectionRequest[] @relation("InspectionRequestExecutionCompany")
 
   @@index([type])
   @@index([isActive])
@@ -594,25 +574,25 @@ model ProcessDependency {
 // ─── Tank Domain ──────────────────────────────────────────────────────────────
 
 model Tank {
-  id String @id @default(cuid())
+  id               String            @id @default(cuid())
   // Uniqueness of tank_no is enforced only among active rows (deleted_at IS NULL) via a
   // partial unique index created in migration 20260702030000_tank_no_partial_unique_active.
   // Prisma cannot express filtered/partial unique indexes in the schema, so it is managed
   // by raw SQL in that migration — do NOT re-add @unique here.
-  tankNo               String              @map("tank_no")
-  diameterMm           Float?              @map("diameter_mm")
-  heightMm             Float?              @map("height_mm")
-  shellCourseCount     Int?                @map("shell_course_count")
-  location             TankLocationEnum?   @map("location")
-  capacityM3           Float?              @map("capacity_m3")
-  service              TankServiceEnum?    @map("service")
-  category             TankCategoryEnum    @default(NON_OVERHAUL) @map("category")
-  qcInspector          String?             @map("qc_inspector")
-  contractorName       String?             @map("contractor_name")
-  createdBy            String?             @map("created_by")
-  createdAt            DateTime            @default(now()) @map("created_at")
-  updatedAt            DateTime            @updatedAt @map("updated_at")
-  deletedAt            DateTime?           @map("deleted_at")
+  tankNo           String            @map("tank_no")
+  diameterMm       Float?            @map("diameter_mm")
+  heightMm         Float?            @map("height_mm")
+  shellCourseCount Int?              @map("shell_course_count")
+  location         TankLocationEnum? @map("location")
+  capacityM3       Float?            @map("capacity_m3")
+  service          TankServiceEnum?  @map("service")
+  category         TankCategoryEnum  @default(NON_OVERHAUL) @map("category")
+  qcInspector      String?           @map("qc_inspector")
+  contractorName   String?           @map("contractor_name")
+  createdBy        String?           @map("created_by")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  deletedAt        DateTime?         @map("deleted_at")
 
   aiExtractedAt    DateTime? @map("ai_extracted_at")
   aiExtractionMeta Json?     @map("ai_extraction_meta")
@@ -620,7 +600,7 @@ model Tank {
   createdByUser User? @relation("TankCreatedBy", fields: [createdBy], references: [id])
 
   shellCourses       TankShellCourse[]
-  projects           TankProject[]
+  processes          TankProcess[]
   findings           Finding[]
   dailyReports       DailyReport[]
   attachments        TankAttachment[]
@@ -629,50 +609,6 @@ model Tank {
   @@index([category])
   @@index([deletedAt])
   @@map("tanks")
-}
-
-model TankProject {
-  id        String                @id @default(cuid())
-  projectNo String                @unique @map("project_no")
-  tankId    String                @map("tank_id")
-  type      TankProjectTypeEnum   @default(OVERHAUL)
-  status    TankProjectStatusEnum @default(PLANNED)
-
-  contractorCompanyId String? @map("contractor_company_id")
-  inspectionCompanyId String? @map("inspection_company_id")
-
-  startDate           DateTime? @map("start_date") @db.Date
-  estimatedFinishDate DateTime? @map("estimated_finish_date") @db.Date
-  actualFinishDate    DateTime? @map("actual_finish_date") @db.Date
-
-  description String?
-  remarks     String?
-
-  aiExtractedAt    DateTime? @map("ai_extracted_at")
-  aiExtractionMeta Json?     @map("ai_extraction_meta")
-
-  createdBy String?   @map("created_by")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
-
-  tank              Tank     @relation(fields: [tankId], references: [id], onDelete: Cascade)
-  contractorCompany Company? @relation("TankProjectContractor", fields: [contractorCompanyId], references: [id], onDelete: SetNull)
-  inspectionCompany Company? @relation("TankProjectInspectionCompany", fields: [inspectionCompanyId], references: [id], onDelete: SetNull)
-  createdByUser     User?    @relation("TankProjectCreatedBy", fields: [createdBy], references: [id])
-
-  processes          TankProcess[]
-  findings           Finding[]
-  inspectionRequests InspectionRequest[]
-  dailyReports       DailyReport[]
-
-  @@index([tankId])
-  @@index([type])
-  @@index([status])
-  @@index([contractorCompanyId])
-  @@index([inspectionCompanyId])
-  @@index([deletedAt])
-  @@map("tank_projects")
 }
 
 model TankShellCourse {
@@ -715,7 +651,7 @@ model TankAttachment {
 
 model TankProcess {
   id                String            @id @default(cuid())
-  projectId         String            @map("project_id")
+  tankId            String            @map("tank_id")
   processTemplateId String            @map("process_template_id")
   name              String
   type              ProcessType
@@ -727,7 +663,7 @@ model TankProcess {
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  project         TankProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tank            Tank            @relation(fields: [tankId], references: [id], onDelete: Cascade)
   processTemplate ProcessTemplate @relation(fields: [processTemplateId], references: [id], onDelete: Restrict)
 
   checklistResults   ChecklistResult[]
@@ -736,8 +672,8 @@ model TankProcess {
   testRecords        TestRecord[]
   dailyReports       DailyReport[]
 
-  @@unique([projectId, processTemplateId])
-  @@index([projectId])
+  @@unique([tankId, processTemplateId])
+  @@index([tankId])
   @@index([status])
   @@map("tank_processes")
 }
@@ -776,15 +712,14 @@ model ChecklistResult {
 }
 
 model Finding {
-  id             String            @id @default(cuid())
-  tankId         String            @map("tank_id")
-  projectId      String?           @map("project_id")
-  tankProcessId  String?           @map("tank_process_id")
-  criteriaId     String?           @map("criteria_id")
-  findingNo      String            @unique @map("finding_no")
-  title          String
-  description    String?
-  
+  id            String  @id @default(cuid())
+  tankId        String  @map("tank_id")
+  tankProcessId String? @map("tank_process_id")
+  criteriaId    String? @map("criteria_id")
+  findingNo     String  @unique @map("finding_no")
+  title         String
+  description   String?
+
   locationDetail String?           @map("location_detail")
   status         FindingStatusEnum @default(OPEN)
   severity       SeverityEnum      @default(MAJOR)
@@ -797,14 +732,12 @@ model Finding {
   deletedAt      DateTime?         @map("deleted_at")
 
   tank          Tank                @relation(fields: [tankId], references: [id], onDelete: Cascade)
-  project       TankProject?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tankProcess   TankProcess?        @relation(fields: [tankProcessId], references: [id], onDelete: SetNull)
   criteria      AcceptanceCriteria? @relation(fields: [criteriaId], references: [id], onDelete: SetNull)
   createdByUser User?               @relation("FindingCreatedBy", fields: [createdBy], references: [id])
   closedByUser  User?               @relation("FindingClosedBy", fields: [closedBy], references: [id])
 
   @@index([tankId])
-  @@index([projectId])
   @@index([tankProcessId])
   @@index([status])
   @@index([deletedAt])
@@ -842,43 +775,41 @@ model InspectionFormTemplate {
 }
 
 model InspectionRequest {
-  id                 String                      @id @default(cuid())
-  requestNo          String                      @unique @map("request_no")
-  tankId             String?                     @map("tank_id")
-  projectId          String?                     @map("project_id")
-  tankProcessId      String?                     @map("tank_process_id")
-  testType           InspectionRequestTypeEnum   @map("test_type")
-  status             InspectionRequestStatusEnum @default(NOT_STARTED)
-  requestDate        DateTime                    @map("request_date") @db.Date
-  requestedBy        String?                     @map("requested_by")
-  assetHolder        String?                     @map("asset_holder")
-  executionParty     String?                     @map("execution_party")
-  executionCompanyId String?                     @map("execution_company_id")
-  receivedById       String?                     @map("received_by")
-  preparedById       String?                     @map("prepared_by")
-  approvedById       String?                     @map("approved_by")
-  standardAndCode    String?                     @map("standard_and_code")
-  requestLocation    String?                     @map("request_location")
-  description        String?
-  remarks            String?
-  confirmedAt        DateTime?                   @map("confirmed_at")
+  id                   String                      @id @default(cuid())
+  requestNo            String                      @unique @map("request_no")
+  tankId               String?                     @map("tank_id")
+  tankProcessId        String?                     @map("tank_process_id")
+  testType             InspectionRequestTypeEnum   @map("test_type")
+  status               InspectionRequestStatusEnum @default(NOT_STARTED)
+  requestDate          DateTime                    @map("request_date") @db.Date
+  requestedBy          String?                     @map("requested_by")
+  assetHolder          String?                     @map("asset_holder")
+  executionParty       String?                     @map("execution_party")
+  executionCompanyId   String?                     @map("execution_company_id")
+  receivedById         String?                     @map("received_by")
+  preparedById         String?                     @map("prepared_by")
+  approvedById         String?                     @map("approved_by")
+  standardAndCode      String?                     @map("standard_and_code")
+  requestLocation      String?                     @map("request_location")
+  description          String?
+  remarks              String?
+  confirmedAt          DateTime?                   @map("confirmed_at")
   // Dynamic clearance-form support: template link, filled values, and a frozen
   // copy of the template so old printed requests never change retroactively.
-  formTemplateId       String? @map("form_template_id")
-  formData             Json?   @map("form_data")
-  formTemplateSnapshot Json?   @map("form_template_snapshot")
-  createdAt          DateTime                    @default(now()) @map("created_at")
-  updatedAt          DateTime                    @updatedAt @map("updated_at")
-  deletedAt          DateTime?                   @map("deleted_at")
+  formTemplateId       String?                     @map("form_template_id")
+  formData             Json?                       @map("form_data")
+  formTemplateSnapshot Json?                       @map("form_template_snapshot")
+  createdAt            DateTime                    @default(now()) @map("created_at")
+  updatedAt            DateTime                    @updatedAt @map("updated_at")
+  deletedAt            DateTime?                   @map("deleted_at")
 
-  tank             Tank?        @relation(fields: [tankId], references: [id], onDelete: SetNull)
-  project          TankProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  tankProcess      TankProcess? @relation(fields: [tankProcessId], references: [id], onDelete: SetNull)
-  requestedByUser  User?        @relation("InspectionRequestRequestedBy", fields: [requestedBy], references: [id])
-  executionCompany Company?     @relation("InspectionRequestExecutionCompany", fields: [executionCompanyId], references: [id], onDelete: SetNull)
-  receivedByUser   User?        @relation("InspectionRequestReceivedBy", fields: [receivedById], references: [id])
-  preparedByUser   User?        @relation("InspectionRequestPreparedBy", fields: [preparedById], references: [id])
-  approvedByUser   User?        @relation("InspectionRequestApprovedBy", fields: [approvedById], references: [id])
+  tank             Tank?                   @relation(fields: [tankId], references: [id], onDelete: SetNull)
+  tankProcess      TankProcess?            @relation(fields: [tankProcessId], references: [id], onDelete: SetNull)
+  requestedByUser  User?                   @relation("InspectionRequestRequestedBy", fields: [requestedBy], references: [id])
+  executionCompany Company?                @relation("InspectionRequestExecutionCompany", fields: [executionCompanyId], references: [id], onDelete: SetNull)
+  receivedByUser   User?                   @relation("InspectionRequestReceivedBy", fields: [receivedById], references: [id])
+  preparedByUser   User?                   @relation("InspectionRequestPreparedBy", fields: [preparedById], references: [id])
+  approvedByUser   User?                   @relation("InspectionRequestApprovedBy", fields: [approvedById], references: [id])
   formTemplate     InspectionFormTemplate? @relation(fields: [formTemplateId], references: [id], onDelete: SetNull)
 
   items       InspectionRequestItem[]
@@ -886,7 +817,6 @@ model InspectionRequest {
   testRecords TestRecord[]
 
   @@index([tankId])
-  @@index([projectId])
   @@index([tankProcessId])
   @@index([status])
   @@index([testType])
@@ -997,7 +927,6 @@ model TestRecordAttachment {
 model DailyReport {
   id             String                @id @default(cuid())
   tankId         String?               @map("tank_id")
-  projectId      String?               @map("project_id")
   tankProcessId  String?               @map("tank_process_id")
   reportDate     DateTime              @map("report_date") @db.Date
   activityType   DailyActivityTypeEnum @map("activity_type")
@@ -1017,12 +946,10 @@ model DailyReport {
   attachments DailyReportAttachment[]
 
   tank        Tank?        @relation(fields: [tankId], references: [id], onDelete: SetNull)
-  project     TankProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   tankProcess TankProcess? @relation(fields: [tankProcessId], references: [id], onDelete: SetNull)
   inspector   User?        @relation("DailyReportInspector", fields: [inspectorId], references: [id])
 
   @@index([tankId])
-  @@index([projectId])
   @@index([tankProcessId])
   @@index([reportDate])
   @@map("daily_reports")

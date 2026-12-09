@@ -15,6 +15,8 @@ tanks.patch("/:id", protect, requirePermission(PERMISSIONS.TANK_UPDATE), ctrl.up
 tanks.delete("/:id", protect, requirePermission(PERMISSIONS.TANK_DELETE), ctrl.deleteTank);
 
 tanks.get("/:id/processes", protect, requirePermission(PERMISSIONS.PROCESS_READ), ctrl.getTankProcesses);
+tanks.get("/:id/processes/available-templates", protect, requirePermission(PERMISSIONS.PROCESS_READ), ctrl.getAvailableTemplates);
+tanks.post("/:id/processes/generate", protect, requirePermission(PERMISSIONS.PROCESS_UPDATE), ctrl.generateProcesses);
 // Manual status correction from the tank's Processes tab. Constrained to the status field and
 // reuses the same PROCESS_UPDATE policy as the workflow transition and "Mark as Completed"
 // actions it sits beside — see tank-process.service.ts#correctStatusManually.

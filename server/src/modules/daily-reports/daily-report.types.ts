@@ -19,7 +19,6 @@ export interface DailyReportAttachmentItem {
 export interface DailyReportListItem {
   id: string;
   tankId: string | null;
-  projectId: string | null;
   tankProcessId: string | null;
   reportDate: Date;
   activityType: string;
@@ -33,14 +32,6 @@ export interface DailyReportListItem {
   updatedAt: Date;
   inspectionCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
   tank: { id: string; tankNo: string; location: string | null } | null;
-  project: {
-    id: string;
-    projectNo: string;
-    type: string;
-    status: string;
-    inspectionCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
-    contractorCompany: { id: string; name: string; logoFile: { url: string } | null } | null;
-  } | null;
   tankProcess: { id: string; name: string } | null;
   inspector: { id: string; name: string } | null;
   attachments: DailyReportAttachmentItem[];

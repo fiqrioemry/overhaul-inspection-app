@@ -43,44 +43,30 @@ function validateFiles(files: File[]) {
 
 export class DailyReportService {
   static async createReport(c: Context, data: CreateDailyReportRequest, files: File[], userId: string) {
-    // A daily report can be: routine monitoring (tank only), a project report
-    // (tank + project), a process report (tank + project + process), or a general
-    // record with no tank/project at all. project/tank are derived from the process
-    // when one is supplied so the three columns stay consistent.
+    // A daily report can be: routine monitoring (tank only), a process report (tank + process),
+    // or a general record with no tank at all. The tank is derived from the process when one is
+    // supplied so the two columns stay consistent.
     let tankId = data.tankId ?? null;
-    let projectId = data.projectId ?? null;
     const tankProcessId = data.tankProcessId ?? null;
 
     if (tankProcessId) {
       const tankProcess = await pgsql.tankProcess.findUnique({
         where: { id: tankProcessId },
-        include: { project: { select: { id: true, tankId: true } } },
+        select: { tankId: true, status: true },
       });
       if (!tankProcess) throw new HTTPException(404, { message: "Tank process not found", cause: "PROCESS_NOT_FOUND" });
 
-      // derive project + tank from the process; validate against any provided values
-      if (projectId && projectId !== tankProcess.projectId) {
-        throw new HTTPException(422, { message: "Tank process does not belong to the provided project", cause: "PROCESS_PROJECT_MISMATCH" });
-      }
-      if (tankId && tankId !== tankProcess.project.tankId) {
+      if (tankId && tankId !== tankProcess.tankId) {
         throw new HTTPException(422, { message: "Tank process does not belong to the provided tank", cause: "PROCESS_TANK_MISMATCH" });
       }
-      projectId = tankProcess.projectId;
-      tankId = tankProcess.project.tankId;
+      tankId = tankProcess.tankId;
 
-      if (DAILY_REPORT_BLOCKED_STATUSES.includes(tankProcess.status as ProcessStatusEnum)) {
+      if (DAILY_REPORT_BLOCKED_STATUSES.includes(tankProcess.status)) {
         throw new HTTPException(422, {
           message: `Cannot add daily report when process is ${tankProcess.status}`,
           cause: "INVALID_PROCESS_STATUS_FOR_DAILY_REPORT",
         });
       }
-    } else if (projectId) {
-      const project = await pgsql.tankProject.findFirst({ where: { id: projectId, deletedAt: null }, select: { tankId: true } });
-      if (!project) throw new HTTPException(404, { message: "Tank project not found", cause: "PROJECT_NOT_FOUND" });
-      if (tankId && tankId !== project.tankId) {
-        throw new HTTPException(422, { message: "Project does not belong to the provided tank", cause: "PROJECT_TANK_MISMATCH" });
-      }
-      tankId = project.tankId;
     } else if (tankId) {
       const tank = await pgsql.tank.findFirst({ where: { id: tankId, deletedAt: null } });
       if (!tank) throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
@@ -104,7 +90,6 @@ export class DailyReportService {
       const created = await tx.dailyReport.create({
         data: {
           tankId,
-          projectId,
           tankProcessId,
           reportDate: new Date(data.reportDate),
           activityType: data.activityType,
@@ -157,7 +142,7 @@ export class DailyReportService {
     const { reports, total } = await DailyReportRepository.findMany(query);
     const totalPages = total > 0 ? Math.ceil(total / query.limit) : 0;
 
-    // Resolved inspector brand for reports not tied to a project (see repository note).
+    // Resolved inspector brand for report headers (see repository note).
     const defaultInspectionCompany = await DailyReportRepository.findDefaultInspectionCompany();
 
     const data: DailyReportListItem[] = reports.map((r) => {
@@ -167,7 +152,6 @@ export class DailyReportService {
       return {
         id: r.id,
         tankId: r.tankId,
-        projectId: r.projectId,
         tankProcessId: r.tankProcessId,
         reportDate: r.reportDate,
         activityType: r.activityType,
@@ -179,18 +163,8 @@ export class DailyReportService {
         aiSuggestedDescription: (r as any).aiSuggestedDescription ?? null,
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
-        inspectionCompany: r.project?.inspectionCompany ?? defaultInspectionCompany,
+        inspectionCompany: defaultInspectionCompany,
         tank: r.tank,
-        project: r.project
-          ? {
-              id: r.project.id,
-              projectNo: r.project.projectNo,
-              type: r.project.type,
-              status: r.project.status,
-              inspectionCompany: r.project.inspectionCompany ?? null,
-              contractorCompany: r.project.contractorCompany ?? null,
-            }
-          : null,
         tankProcess: r.tankProcess ?? null,
         inspector: r.inspector ?? null,
         attachments,
@@ -216,9 +190,8 @@ export class DailyReportService {
     const report = await DailyReportRepository.findById(id);
     if (!report) throw new HTTPException(404, { message: "Daily report not found", cause: "REPORT_NOT_FOUND" });
 
-    // Surface the inspector brand at the top level so the report header renders it
-    // even when the report is not linked to a project (see repository note).
-    const inspectionCompany = report.project?.inspectionCompany ?? (await DailyReportRepository.findDefaultInspectionCompany());
+    // Surface the inspector brand at the top level so the report header renders it.
+    const inspectionCompany = await DailyReportRepository.findDefaultInspectionCompany();
     return { ...report, inspectionCompany };
   }
 
@@ -283,10 +256,10 @@ export class DailyReportService {
     const report = await DailyReportRepository.findById(id);
     if (!report) throw new HTTPException(404, { message: "Daily report not found", cause: "REPORT_NOT_FOUND" });
 
-    // Resolve report context (tank/project/process) when the caller edits it.
-    // undefined = untouched, null = explicitly cleared. project/tank are derived
-    // from the process so the three columns stay consistent (same rules as create).
-    let contextUpdate: { tankId: string | null; projectId: string | null; tankProcessId: string | null } | undefined;
+    // Resolve report context (tank/process) when the caller edits it.
+    // undefined = untouched, null = explicitly cleared. The tank is derived from the process
+    // so the two columns stay consistent (same rules as create).
+    let contextUpdate: { tankId: string | null; tankProcessId: string | null } | undefined;
     if (data.tankId !== undefined || data.tankProcessId !== undefined) {
       const nextTankId = data.tankId !== undefined ? data.tankId : report.tankId;
       const nextProcessId = data.tankProcessId !== undefined ? data.tankProcessId : report.tankProcessId;
@@ -294,31 +267,26 @@ export class DailyReportService {
       if (nextProcessId) {
         const tankProcess = await pgsql.tankProcess.findUnique({
           where: { id: nextProcessId },
-          include: { project: { select: { id: true, tankId: true } } },
+          select: { tankId: true, status: true },
         });
         if (!tankProcess) throw new HTTPException(404, { message: "Tank process not found", cause: "PROCESS_NOT_FOUND" });
-        if (nextTankId && nextTankId !== tankProcess.project.tankId) {
+        if (nextTankId && nextTankId !== tankProcess.tankId) {
           throw new HTTPException(422, { message: "Tank process does not belong to the provided tank", cause: "PROCESS_TANK_MISMATCH" });
         }
         // only enforce the status gate when assigning a different process
-        if (nextProcessId !== report.tankProcessId && DAILY_REPORT_BLOCKED_STATUSES.includes(tankProcess.status as ProcessStatusEnum)) {
+        if (nextProcessId !== report.tankProcessId && DAILY_REPORT_BLOCKED_STATUSES.includes(tankProcess.status)) {
           throw new HTTPException(422, {
             message: `Cannot add daily report when process is ${tankProcess.status}`,
             cause: "INVALID_PROCESS_STATUS_FOR_DAILY_REPORT",
           });
         }
-        contextUpdate = { tankId: tankProcess.project.tankId, projectId: tankProcess.projectId, tankProcessId: nextProcessId };
+        contextUpdate = { tankId: tankProcess.tankId, tankProcessId: nextProcessId };
       } else if (nextTankId) {
         const tank = await pgsql.tank.findFirst({ where: { id: nextTankId, deletedAt: null } });
         if (!tank) throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
-        // keep an existing project link only when the tank is unchanged
-        contextUpdate = {
-          tankId: nextTankId,
-          projectId: nextTankId === report.tankId ? report.projectId : null,
-          tankProcessId: null,
-        };
+        contextUpdate = { tankId: nextTankId, tankProcessId: null };
       } else {
-        contextUpdate = { tankId: null, projectId: null, tankProcessId: null };
+        contextUpdate = { tankId: null, tankProcessId: null };
       }
     }
 
@@ -435,11 +403,5 @@ export class DailyReportService {
     const tank = await pgsql.tank.findFirst({ where: { id: tankId, deletedAt: null }, select: { id: true } });
     if (!tank) throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
     return DailyReportRepository.findTankProcessOptions(tankId);
-  }
-
-  static async listProjectOptions(tankId: string) {
-    const tank = await pgsql.tank.findFirst({ where: { id: tankId, deletedAt: null }, select: { id: true } });
-    if (!tank) throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
-    return DailyReportRepository.findProjectOptions(tankId);
   }
 }

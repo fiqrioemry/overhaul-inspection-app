@@ -1,19 +1,13 @@
 import { HTTPException } from "hono/http-exception";
 import { Context } from "hono";
-import { Prisma, TankProjectStatusEnum } from "generated/prisma";
+import { Prisma, TankCategoryEnum } from "generated/prisma";
 import { pgsql } from "@/lib/database";
 import { TankRepository } from "./tank.repository";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
 import { FileService } from "@/modules/files/file.service";
+import { ProcessGenerationService } from "@/services/process-generation.service";
 import { CreateTankRequest, ListTanksQuery, UpdateTankRequest } from "./tank.schema";
 import type { TankListItem, TankListResult } from "./tank.types";
-
-/** A project in one of these statuses keeps the tank "busy" (only one allowed per tank). */
-const ACTIVE_PROJECT_STATUSES: TankProjectStatusEnum[] = [
-  TankProjectStatusEnum.PLANNED,
-  TankProjectStatusEnum.IN_PROGRESS,
-  TankProjectStatusEnum.ON_HOLD,
-];
 
 const MAX_ATTACHMENTS = 10;
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
@@ -61,8 +55,9 @@ function rethrowTankNoConflict(err: unknown): never {
 }
 
 export class TankService {
-  // Creates the physical asset only. Overhaul workflow (TankProcess) is generated
-  // when a TankProject is created against this tank, not here.
+  // Creates the tank. An OVERHAUL tank also gets its default process workflow (TankProcess +
+  // checklist results) in the same transaction; a NON_OVERHAUL tank starts without one, and
+  // processes can be generated or added later from the tank page.
   static async createTank(data: CreateTankRequest, createdBy: string, c?: Context, files: File[] = []) {
     // Only active tanks (deleted_at IS NULL) block a tank_no; soft-deleted numbers are reusable.
     const existing = await TankRepository.findActiveByTankNo(data.tankNo);
@@ -140,6 +135,10 @@ export class TankService {
         });
       }
 
+      if (data.category === TankCategoryEnum.OVERHAUL) {
+        await ProcessGenerationService.generateProcessesForTank(tx, newTank.id);
+      }
+
       return newTank;
     }).catch(rethrowTankNoConflict);
 
@@ -164,7 +163,6 @@ export class TankService {
       shellCourseCount: t.shellCourseCount,
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
-      activeProject: t.projects[0] ?? null,
       _count: t._count,
     }));
 
@@ -186,25 +184,27 @@ export class TankService {
     if (!tank) {
       throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
     }
-    // findById loads full project history (for the Projects tab); activeProject picks out
-    // the one still-open project, matching what listTanks already exposes per tank.
-    const activeProject = tank.projects.find((p) => ACTIVE_PROJECT_STATUSES.includes(p.status)) ?? null;
-    return {
-      ...tank,
-      activeProject: activeProject
-        ? { id: activeProject.id, projectNo: activeProject.projectNo, type: activeProject.type, status: activeProject.status }
-        : null,
-    };
+    return tank;
   }
 
-  // Legacy endpoint: resolves processes via the tank's active project, if any.
   static async getTankProcesses(id: string) {
-    const tank = await TankRepository.findById(id);
-    if (!tank) {
-      throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
-    }
-    const { processes } = await TankRepository.findActiveProjectProcesses(id);
-    return processes;
+    await this.getTankById(id);
+    return TankRepository.findProcesses(id);
+  }
+
+  // Populates missing processes on an existing tank. Idempotent (unique [tankId,
+  // processTemplateId]). With processTemplateIds omitted it generates the default set; with it
+  // provided it generates exactly those templates — this backs the "Add Process" action.
+  static async generateProcesses(id: string, processTemplateIds?: string[]) {
+    await this.getTankById(id);
+    const generated = await pgsql.$transaction((tx) => ProcessGenerationService.generateProcessesForTank(tx, id, processTemplateIds));
+    return { generated };
+  }
+
+  // Candidate templates for the "Add Process" action: active templates not already on the tank.
+  static async getAvailableTemplates(id: string) {
+    await this.getTankById(id);
+    return TankRepository.findAvailableTemplates(id);
   }
 
   static async updateTank(id: string, data: UpdateTankRequest) {

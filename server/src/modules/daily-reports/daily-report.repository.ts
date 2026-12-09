@@ -16,23 +16,12 @@ const tankSelect = {
   location: true,
 } as const;
 
-// Contractor / inspection companies are project-level now; expose them via the linked project.
-const projectSelect = {
-  id: true,
-  projectNo: true,
-  type: true,
-  status: true,
-  inspectionCompany: { select: { id: true, name: true, logoFile: { select: { url: true } } } },
-  contractorCompany: { select: { id: true, name: true, logoFile: { select: { url: true } } } },
-} as const;
-
 export class DailyReportRepository {
   static async findById(id: string) {
     return pgsql.dailyReport.findFirst({
       where: { id, deletedAt: null },
       include: {
         tank: { select: tankSelect },
-        project: { select: projectSelect },
         tankProcess: { select: { id: true, name: true, type: true } },
         inspector: { select: { id: true, name: true } },
         attachments: {
@@ -72,7 +61,6 @@ export class DailyReportRepository {
 
   static async findMany(query: {
     tankId?: string;
-    projectId?: string;
     tankProcessId?: string;
     reportDate?: string;
     startDate?: string;
@@ -84,12 +72,11 @@ export class DailyReportRepository {
     page: number;
     limit: number;
   }) {
-    const { tankId, projectId, tankProcessId, reportDate, startDate, endDate, search, activityType, orderBy = "reportDate", sortBy = "desc", page, limit } = query;
+    const { tankId, tankProcessId, reportDate, startDate, endDate, search, activityType, orderBy = "reportDate", sortBy = "desc", page, limit } = query;
     const skip = (page - 1) * limit;
     const where: Prisma.DailyReportWhereInput = {
       deletedAt: null,
       ...(tankId && { tankId }),
-      ...(projectId && { projectId }),
       ...(tankProcessId && { tankProcessId }),
       ...(activityType && { activityType }),
       ...(reportDate && { reportDate: new Date(reportDate) }),
@@ -115,7 +102,6 @@ export class DailyReportRepository {
         orderBy: [{ [orderBy]: sortBy }, { createdAt: sortBy }],
         include: {
           tank: { select: tankSelect },
-          project: { select: projectSelect },
           tankProcess: { select: { id: true, name: true } },
           inspector: { select: { id: true, name: true } },
           attachments: {
@@ -130,10 +116,8 @@ export class DailyReportRepository {
     return { reports, total };
   }
 
-  // The inspecting organisation is effectively a singleton in this internal SSIE
-  // app. Most daily reports are not linked to a project (routine monitoring), so
-  // they cannot resolve a company through project.inspectionCompany. Fall back to
-  // the active INSPECTOR_COMPANY so report headers always carry the inspector brand.
+  // The inspecting organisation is effectively a singleton in this internal SSIE app, so
+  // report headers carry the active INSPECTOR_COMPANY as the inspector brand.
   static async findDefaultInspectionCompany() {
     return pgsql.company.findFirst({
       where: { type: "INSPECTOR_COMPANY", isActive: true, deletedAt: null },
@@ -147,7 +131,6 @@ export class DailyReportRepository {
       where: { tankId, reportDate: new Date(date), deletedAt: null },
       include: {
         tank: { select: tankSelect },
-        project: { select: projectSelect },
         tankProcess: { select: { id: true, name: true, type: true } },
         inspector: { select: { id: true, name: true } },
         attachments: {
@@ -178,17 +161,9 @@ export class DailyReportRepository {
 
   static async findTankProcessOptions(tankId: string) {
     return pgsql.tankProcess.findMany({
-      where: { project: { tankId, deletedAt: null } },
-      select: { id: true, name: true, type: true, status: true, projectId: true },
-      orderBy: [{ project: { createdAt: "desc" } }, { sequenceOrder: "asc" }],
-    });
-  }
-
-  static async findProjectOptions(tankId: string) {
-    return pgsql.tankProject.findMany({
-      where: { tankId, deletedAt: null },
-      select: { id: true, projectNo: true, type: true, status: true },
-      orderBy: { createdAt: "desc" },
+      where: { tankId },
+      select: { id: true, name: true, type: true, status: true },
+      orderBy: { sequenceOrder: "asc" },
     });
   }
 }

@@ -6,17 +6,17 @@
 //
 //   bun --env-file=.env.development test tests/integration/tank-process-status-correction.test.ts
 //
-// These tests create their own throwaway User/Tank/TankProject/TankProcess fixtures (unique
+// These tests create their own throwaway User/Tank/TankProcess fixtures (unique
 // cuid-based identifiers) and delete them in afterAll, so they do not disturb seeded/dev data.
 //
 // Note on "soft-deleted process": TankProcess has no deletedAt column (see
-// TankProcessRepository.delete). The reachable equivalents — a soft-deleted owning project and
-// a soft-deleted tank — are covered instead.
+// TankProcessRepository.delete). The reachable equivalent — a soft-deleted owning tank — is
+// covered instead.
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { Hono, Context } from "hono";
 import { pgsql } from "@/lib/database";
-import { ProcessStatusEnum, ProcessType, ChecklistSourceEnum, ChecklistStatusEnum, TankProjectStatusEnum, RoleEnum } from "generated/prisma";
+import { ProcessStatusEnum, ProcessType, ChecklistSourceEnum, ChecklistStatusEnum, RoleEnum } from "generated/prisma";
 import { TankProcessService, resolveCorrectedTimestamps } from "@/modules/tank-processes/tank-process.service";
 import { TankProcessController } from "@/modules/tank-processes/tank-process.controller";
 import { requirePermission } from "@/middlewares/permission.middleware";
@@ -41,25 +41,29 @@ function buildTestApp(role: RoleEnum, userId: string) {
 const TEST_TEMPLATE_CODE = "TEST-STATUS-CORRECTION";
 const TEST_TEMPLATE_CODE_2 = "TEST-STATUS-CORRECTION-2";
 
-let tankId: string;
+const tankIds: string[] = [];
 let templateId: string;
 let templateId2: string;
 let actorUserId: string;
 
-async function createProject(status: TankProjectStatusEnum = TankProjectStatusEnum.IN_PROGRESS, tank: string = tankId) {
-  return pgsql.tankProject.create({
-    data: { projectNo: `TEST-PRJ-${crypto.randomUUID()}`, tankId: tank, status },
+// A tank holds at most one process per template (@@unique([tankId, processTemplateId])), so each
+// scenario gets its own throwaway tank.
+async function createTank(deleted = false) {
+  const tank = await pgsql.tank.create({
+    data: { tankNo: `TEST-TANK-${crypto.randomUUID()}`, deletedAt: deleted ? new Date() : null },
   });
+  tankIds.push(tank.id);
+  return tank;
 }
 
 async function createProcess(
-  projectId: string,
+  tankId: string,
   status: ProcessStatusEnum,
   options: { startDate?: Date | null; finishDate?: Date | null; templateId?: string; sequenceOrder?: number } = {},
 ) {
   return pgsql.tankProcess.create({
     data: {
-      projectId,
+      tankId,
       processTemplateId: options.templateId ?? templateId,
       name: "Status Correction Test Process",
       type: ProcessType.WORK,
@@ -71,9 +75,16 @@ async function createProcess(
   });
 }
 
-// Every correction goes through the service the controller calls, with the real actor id.
-function correct(processId: string, targetStatus: ProcessStatusEnum, expectedCurrentStatus: ProcessStatusEnum, tank: string = tankId) {
-  return TankProcessService.correctStatusManually(tank, processId, { targetStatus, expectedCurrentStatus }, actorUserId);
+async function createTankProcess(status: ProcessStatusEnum, options: Parameters<typeof createProcess>[2] = {}) {
+  const tank = await createTank();
+  return createProcess(tank.id, status, options);
+}
+
+// Every correction goes through the service the controller calls, with the real actor id. The
+// tank defaults to the process's own tank; pass one explicitly to exercise the mismatch guard.
+async function correct(processId: string, targetStatus: ProcessStatusEnum, expectedCurrentStatus: ProcessStatusEnum, tank?: string) {
+  const owner = tank ?? (await pgsql.tankProcess.findUnique({ where: { id: processId }, select: { tankId: true } }))?.tankId ?? "unknown-tank";
+  return TankProcessService.correctStatusManually(owner, processId, { targetStatus, expectedCurrentStatus }, actorUserId);
 }
 
 beforeAll(async () => {
@@ -82,9 +93,6 @@ beforeAll(async () => {
   });
   actorUserId = user.id;
 
-  const tank = await pgsql.tank.create({ data: { tankNo: `TEST-TANK-${crypto.randomUUID()}` } });
-  tankId = tank.id;
-
   const template = await pgsql.processTemplate.upsert({
     where: { code: TEST_TEMPLATE_CODE },
     update: {},
@@ -92,7 +100,7 @@ beforeAll(async () => {
   });
   templateId = template.id;
 
-  // Second template so a project can hold two processes (@@unique([projectId, processTemplateId])).
+  // Second template so a tank can hold two processes (@@unique([tankId, processTemplateId])).
   const template2 = await pgsql.processTemplate.upsert({
     where: { code: TEST_TEMPLATE_CODE_2 },
     update: {},
@@ -102,7 +110,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pgsql.tank.deleteMany({ where: { tankNo: { startsWith: "TEST-TANK-" }, id: tankId } }); // cascades project -> process -> checklist
+  await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } }); // cascades process -> checklist
   await pgsql.user.delete({ where: { id: actorUserId } }).catch(() => {}); // cascades activity logs
   await pgsql.processTemplate.delete({ where: { id: templateId } }).catch(() => {});
   await pgsql.processTemplate.delete({ where: { id: templateId2 } }).catch(() => {});
@@ -121,19 +129,15 @@ describe("resolveCorrectedTimestamps", () => {
     });
   });
 
-  test("IN_PROGRESS / WAITING_REVIEW / REVIEWED keep startDate and clear finishDate (cases 2, 3)", () => {
-    for (const target of [ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.WAITING_REVIEW, ProcessStatusEnum.REVIEWED]) {
-      expect(resolveCorrectedTimestamps(target, { startDate: existingStart, finishDate: existingFinish }, now)).toEqual({
-        startDate: existingStart,
-        finishDate: null,
-      });
-    }
+  test("IN_PROGRESS keeps startDate and clears finishDate (cases 2, 3)", () => {
+    expect(resolveCorrectedTimestamps(ProcessStatusEnum.IN_PROGRESS, { startDate: existingStart, finishDate: existingFinish }, now)).toEqual({
+      startDate: existingStart,
+      finishDate: null,
+    });
   });
 
   test("a null startDate is stamped with the shared `now`, never left null except for NOT_STARTED (case 6)", () => {
-    for (const target of [ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.WAITING_REVIEW, ProcessStatusEnum.REVIEWED]) {
-      expect(resolveCorrectedTimestamps(target, { startDate: null, finishDate: null }, now).startDate).toBe(now);
-    }
+    expect(resolveCorrectedTimestamps(ProcessStatusEnum.IN_PROGRESS, { startDate: null, finishDate: null }, now).startDate).toBe(now);
   });
 
   test("COMPLETED keeps startDate and stamps finishDate; a missing startDate shares the same `now` (case 9)", () => {
@@ -150,9 +154,8 @@ describe("resolveCorrectedTimestamps", () => {
 
 describe("TankProcessService.correctStatusManually — transitions", () => {
   test("COMPLETED -> IN_PROGRESS preserves startDate and clears finishDate (cases 1, 2, 3)", async () => {
-    const project = await createProject();
     const existingStart = new Date("2026-01-05T08:00:00Z");
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: existingStart, finishDate: new Date("2026-02-05T08:00:00Z") });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: existingStart, finishDate: new Date("2026-02-05T08:00:00Z") });
 
     const updated = await correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED);
 
@@ -162,8 +165,7 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
   });
 
   test("reopening a completed process leaves its checklist results untouched (case 4)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
     const passed = await pgsql.checklistResult.create({
       data: {
         tankProcessId: process.id,
@@ -189,8 +191,7 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
   });
 
   test("IN_PROGRESS -> NOT_STARTED clears startDate and finishDate (case 5)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, { startDate: new Date("2026-01-05T08:00:00Z") });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: new Date("2026-01-05T08:00:00Z") });
 
     const updated = await correct(process.id, ProcessStatusEnum.NOT_STARTED, ProcessStatusEnum.IN_PROGRESS);
 
@@ -200,8 +201,7 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
   });
 
   test("NOT_STARTED -> IN_PROGRESS sets startDate (case 6)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.NOT_STARTED);
+    const process = await createTankProcess(ProcessStatusEnum.NOT_STARTED);
 
     const updated = await correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.NOT_STARTED);
 
@@ -210,39 +210,8 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
     expect(updated.finishDate).toBeNull();
   });
 
-  test("NOT_STARTED -> WAITING_REVIEW succeeds without any checklist item passing (cases 7, 11)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.NOT_STARTED);
-    const item = await pgsql.checklistResult.create({
-      data: { tankProcessId: process.id, source: ChecklistSourceEnum.CUSTOM, customName: "Required, never checked", isRequired: true },
-    });
-
-    const updated = await correct(process.id, ProcessStatusEnum.WAITING_REVIEW, ProcessStatusEnum.NOT_STARTED);
-
-    expect(updated.status).toBe(ProcessStatusEnum.WAITING_REVIEW);
-    expect(updated.startDate).not.toBeNull();
-    // The normal workflow refuses this transition while a required item is NOT_CHECKED; the
-    // correction path skips that guard and still must not touch the item.
-    expect((await pgsql.checklistResult.findUniqueOrThrow({ where: { id: item.id } })).status).toBe(ChecklistStatusEnum.NOT_CHECKED);
-  });
-
-  test("NOT_STARTED -> REVIEWED succeeds without a review step (cases 8, 11)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.NOT_STARTED);
-    await pgsql.checklistResult.create({
-      data: { tankProcessId: process.id, source: ChecklistSourceEnum.CUSTOM, customName: "Required, never checked", isRequired: true },
-    });
-
-    const updated = await correct(process.id, ProcessStatusEnum.REVIEWED, ProcessStatusEnum.NOT_STARTED);
-
-    expect(updated.status).toBe(ProcessStatusEnum.REVIEWED);
-    expect(updated.startDate).not.toBeNull();
-    expect(updated.finishDate).toBeNull();
-  });
-
   test("NOT_STARTED -> COMPLETED sets both timestamps to the same instant (case 9)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.NOT_STARTED);
+    const process = await createTankProcess(ProcessStatusEnum.NOT_STARTED);
 
     const updated = await correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.NOT_STARTED);
 
@@ -252,12 +221,11 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
     expect(updated.startDate!.getTime()).toBe(updated.finishDate!.getTime());
   });
 
-  test("REVIEWED -> COMPLETED preserves startDate and stamps finishDate (case 10)", async () => {
-    const project = await createProject();
+  test("IN_PROGRESS -> COMPLETED preserves startDate and stamps finishDate (case 10)", async () => {
     const existingStart = new Date("2026-01-05T08:00:00Z");
-    const process = await createProcess(project.id, ProcessStatusEnum.REVIEWED, { startDate: existingStart });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: existingStart });
 
-    const updated = await correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.REVIEWED);
+    const updated = await correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.IN_PROGRESS);
 
     expect(updated.status).toBe(ProcessStatusEnum.COMPLETED);
     expect(updated.startDate!.getTime()).toBe(existingStart.getTime());
@@ -266,16 +234,16 @@ describe("TankProcessService.correctStatusManually — transitions", () => {
 });
 
 describe("TankProcessService.correctStatusManually — scope", () => {
-  test("only the selected process changes; siblings and the project are untouched (cases 18, 19)", async () => {
-    const project = await createProject(TankProjectStatusEnum.PLANNED);
+  test("only the selected process changes; siblings are untouched (cases 18, 19)", async () => {
+    const tank = await createTank();
     // Upstream, already completed because the target was completed before it.
-    const upstream = await createProcess(project.id, ProcessStatusEnum.COMPLETED, {
+    const upstream = await createProcess(tank.id, ProcessStatusEnum.COMPLETED, {
       startDate: new Date("2026-01-01T08:00:00Z"),
       finishDate: new Date("2026-01-02T08:00:00Z"),
       sequenceOrder: 1,
     });
     // Downstream, started on the strength of the upstream completion.
-    const downstream = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, {
+    const downstream = await createProcess(tank.id, ProcessStatusEnum.IN_PROGRESS, {
       startDate: new Date("2026-01-03T08:00:00Z"),
       templateId: templateId2,
       sequenceOrder: 2,
@@ -287,15 +255,10 @@ describe("TankProcessService.correctStatusManually — scope", () => {
     expect(refreshedDownstream.status).toBe(ProcessStatusEnum.IN_PROGRESS);
     expect(refreshedDownstream.startDate!.getTime()).toBe(new Date("2026-01-03T08:00:00Z").getTime());
     expect(refreshedDownstream.finishDate).toBeNull();
-
-    // The owning project keeps its own status: the correction deliberately applies no
-    // PLANNED -> IN_PROGRESS side effect, unlike updateStatus/completeDirect.
-    expect((await pgsql.tankProject.findUniqueOrThrow({ where: { id: project.id } })).status).toBe(TankProjectStatusEnum.PLANNED);
   });
 
   test("writes a UserActivityLog entry naming the actor, both statuses and the source (case 20)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
 
     await correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED);
 
@@ -307,16 +270,14 @@ describe("TankProcessService.correctStatusManually — scope", () => {
     expect(log!.metadata).toMatchObject({
       source: "MANUAL_STATUS_CORRECTION",
       tankProcessId: process.id,
-      tankId,
-      projectId: project.id,
+      tankId: process.tankId,
       previousStatus: ProcessStatusEnum.COMPLETED,
       newStatus: ProcessStatusEnum.IN_PROGRESS,
     });
   });
 
   test("no audit entry is written when the correction is rejected", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
     const before = await pgsql.userActivityLog.count({ where: { userId: actorUserId, action: tankProcessAction.MANUAL_STATUS_CORRECTION } });
 
     await expect(correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.NOT_STARTED)).rejects.toMatchObject({ status: 409 });
@@ -328,12 +289,11 @@ describe("TankProcessService.correctStatusManually — scope", () => {
 
 describe("TankProcessService.correctStatusManually — guards", () => {
   test("a stale expectedCurrentStatus is rejected with 409 and leaves the row alone (case 16)", async () => {
-    const project = await createProject();
     const finishDate = new Date("2026-02-05T08:00:00Z");
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date("2026-01-05T08:00:00Z"), finishDate });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date("2026-01-05T08:00:00Z"), finishDate });
 
-    // The client still believes the process is REVIEWED.
-    await expect(correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.REVIEWED)).rejects.toMatchObject({ status: 409 });
+    // The client still believes the process is NOT_STARTED.
+    await expect(correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.NOT_STARTED)).rejects.toMatchObject({ status: 409 });
 
     const refreshed = await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } });
     expect(refreshed.status).toBe(ProcessStatusEnum.COMPLETED);
@@ -341,10 +301,9 @@ describe("TankProcessService.correctStatusManually — guards", () => {
   });
 
   test("a duplicate request is an idempotent no-op that does not re-stamp finishDate (case 17)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.REVIEWED, { startDate: new Date("2026-01-05T08:00:00Z") });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: new Date("2026-01-05T08:00:00Z") });
 
-    const first = await correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.REVIEWED);
+    const first = await correct(process.id, ProcessStatusEnum.COMPLETED, ProcessStatusEnum.IN_PROGRESS);
     const originalFinish = first.finishDate!.getTime();
 
     // Small delay so a bug that re-stamps finishDate would be detectable.
@@ -362,8 +321,7 @@ describe("TankProcessService.correctStatusManually — guards", () => {
 
   test("a process reached through the wrong tank is a 404 and is left unchanged (case 14)", async () => {
     const otherTank = await pgsql.tank.create({ data: { tankNo: `TEST-TANK-OTHER-${crypto.randomUUID()}` } });
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
 
     await expect(correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED, otherTank.id)).rejects.toMatchObject({ status: 404 });
 
@@ -371,25 +329,13 @@ describe("TankProcessService.correctStatusManually — guards", () => {
     await pgsql.tank.delete({ where: { id: otherTank.id } });
   });
 
-  test("a process under a soft-deleted project cannot be corrected (case 15)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
-    await pgsql.tankProject.update({ where: { id: project.id }, data: { deletedAt: new Date() } });
-
-    await expect(correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED)).rejects.toMatchObject({ status: 404 });
-
-    expect((await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } })).status).toBe(ProcessStatusEnum.COMPLETED);
-  });
-
   test("a process under a soft-deleted tank cannot be corrected (case 15)", async () => {
-    const deletedTank = await pgsql.tank.create({ data: { tankNo: `TEST-TANK-DEL-${crypto.randomUUID()}`, deletedAt: new Date() } });
-    const project = await createProject(TankProjectStatusEnum.IN_PROGRESS, deletedTank.id);
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const deletedTank = await createTank(true);
+    const process = await createProcess(deletedTank.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
 
     await expect(correct(process.id, ProcessStatusEnum.IN_PROGRESS, ProcessStatusEnum.COMPLETED, deletedTank.id)).rejects.toMatchObject({ status: 404 });
 
     expect((await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } })).status).toBe(ProcessStatusEnum.COMPLETED);
-    await pgsql.tank.delete({ where: { id: deletedTank.id } });
   });
 });
 
@@ -403,11 +349,10 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
   }
 
   test("an authorized role corrects COMPLETED -> IN_PROGRESS end-to-end (case 1)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date("2026-01-05T08:00:00Z"), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date("2026-01-05T08:00:00Z"), finishDate: new Date() });
 
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
+    const res = await patch(app, process.tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -417,16 +362,15 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
     expect(body.data.startDate).not.toBeNull();
     // Enough for the client to refresh its row without a second request.
     expect(body.data.id).toBe(process.id);
-    expect(body.data.project.tank.id).toBe(tankId);
+    expect(body.data.tank.id).toBe(process.tankId);
     expect(body.data.updatedAt).toBeDefined();
   });
 
   test("an unsupported status value is rejected by validation (case 12)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
 
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, process.id, { targetStatus: "CANCELLED", expectedCurrentStatus: "IN_PROGRESS" });
+    const res = await patch(app, process.tankId, process.id, { targetStatus: "CANCELLED", expectedCurrentStatus: "IN_PROGRESS" });
 
     expect(res.status).toBe(400);
     expect((await res.json()).success).toBe(false);
@@ -434,25 +378,23 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
   });
 
   test("a missing expectedCurrentStatus is rejected by validation (case 12)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: new Date() });
 
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, process.id, { targetStatus: "COMPLETED" });
+    const res = await patch(app, process.tankId, process.id, { targetStatus: "COMPLETED" });
 
     expect(res.status).toBe(400);
     expect((await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } })).status).toBe(ProcessStatusEnum.IN_PROGRESS);
   });
 
   test("client-supplied timestamps are ignored rather than applied (case 12)", async () => {
-    const project = await createProject();
     const existingStart = new Date("2026-01-05T08:00:00Z");
-    const process = await createProcess(project.id, ProcessStatusEnum.REVIEWED, { startDate: existingStart });
+    const process = await createTankProcess(ProcessStatusEnum.IN_PROGRESS, { startDate: existingStart });
 
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, process.id, {
+    const res = await patch(app, process.tankId, process.id, {
       targetStatus: "COMPLETED",
-      expectedCurrentStatus: "REVIEWED",
+      expectedCurrentStatus: "IN_PROGRESS",
       startDate: "1999-01-01T00:00:00Z",
       finishDate: "1999-01-02T00:00:00Z",
     });
@@ -464,11 +406,10 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
   });
 
   test("an unauthorized role (USER, lacks process.update) receives 403 (case 13)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
 
     const app = buildTestApp(RoleEnum.USER, actorUserId);
-    const res = await patch(app, tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
+    const res = await patch(app, process.tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
 
     expect(res.status).toBe(403);
     expect((await res.json()).success).toBe(false);
@@ -476,11 +417,10 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
   });
 
   test("a stale expectedCurrentStatus returns the 409 envelope with a refresh instruction (case 16)", async () => {
-    const project = await createProject();
-    const process = await createProcess(project.id, ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
+    const process = await createTankProcess(ProcessStatusEnum.COMPLETED, { startDate: new Date(), finishDate: new Date() });
 
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "WAITING_REVIEW" });
+    const res = await patch(app, process.tankId, process.id, { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "NOT_STARTED" });
     const body = await res.json();
 
     expect(res.status).toBe(409);
@@ -491,7 +431,7 @@ describe("PATCH /tanks/:id/processes/:processId/status (HTTP layer)", () => {
 
   test("a missing process returns the standard not-found envelope (case 14)", async () => {
     const app = buildTestApp(RoleEnum.INSPECTOR, actorUserId);
-    const res = await patch(app, tankId, "does-not-exist", { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
+    const res = await patch(app, "any-tank", "does-not-exist", { targetStatus: "IN_PROGRESS", expectedCurrentStatus: "COMPLETED" });
 
     expect(res.status).toBe(404);
     expect((await res.json()).success).toBe(false);

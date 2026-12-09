@@ -8,7 +8,6 @@ export const captionUpdateItem = z.object({
 
 export const createDailyReportRequest = z.object({
   tankId: z.string().optional(),
-  projectId: z.string().optional(),
   tankProcessId: z.string().optional(),
   reportDate: z.string().min(1),
   activityType: z.nativeEnum(DailyActivityTypeEnum),
@@ -49,7 +48,6 @@ export type UpdateDailyReportRequest = z.infer<typeof updateDailyReportRequest>;
 
 export const listDailyReportsQuery = z.object({
   tankId: z.string().optional(),
-  projectId: z.string().optional(),
   tankProcessId: z.string().optional(),
   reportDate: z.string().optional(),
   startDate: z.string().optional(),

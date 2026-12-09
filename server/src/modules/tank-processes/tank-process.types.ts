@@ -1,6 +1,6 @@
 export interface TankProcessDetail {
   id: string;
-  projectId: string;
+  tankId: string;
   processTemplateId: string;
   name: string;
   type: string;
@@ -11,13 +11,7 @@ export interface TankProcessDetail {
   remarks: string | null;
   createdAt: Date;
   updatedAt: Date;
-  project: {
-    id: string;
-    projectNo: string;
-    type: string;
-    status: string;
-    tank: { id: string; tankNo: string };
-  };
+  tank: { id: string; tankNo: string };
   processTemplate: {
     id: string;
     code: string;

@@ -31,12 +31,7 @@ export interface TestRecordItem {
     name: string;
     type: string;
     status: string;
-    projectId: string;
-    project: {
-      id: string;
-      projectNo: string;
-      tank: { id: string; tankNo: string };
-    };
+    tank: { id: string; tankNo: string };
   } | null;
   createdByUser: { id: string; name: string } | null;
   attachments: TestRecordAttachmentItem[];

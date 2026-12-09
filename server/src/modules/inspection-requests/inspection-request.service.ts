@@ -100,33 +100,21 @@ export class InspectionRequestService {
     return `${String(count + 1).padStart(3, "0")}${suffix}`;
   }
 
-  // Resolves and validates the tank / project / process triple. project + tank are
-  // derived from the process when present; otherwise from the project.
-  private static async resolveContext(tankId?: string | null, projectId?: string | null, tankProcessId?: string | null): Promise<{ tankNo: string | null; tankId: string | null; projectId: string | null }> {
+  // Resolves and validates the tank / process pair. The tank is derived from the process when
+  // present and must match a tank that was also provided.
+  private static async resolveContext(tankId?: string | null, tankProcessId?: string | null): Promise<{ tankNo: string | null; tankId: string | null }> {
     let resolvedTankId = tankId ?? null;
-    let resolvedProjectId = projectId ?? null;
 
     if (tankProcessId) {
       const tankProcess = await pgsql.tankProcess.findUnique({
         where: { id: tankProcessId },
-        include: { project: { select: { id: true, tankId: true } } },
+        select: { tankId: true },
       });
       if (!tankProcess) throw new HTTPException(404, { message: "Tank process not found", cause: "PROCESS_NOT_FOUND" });
-      if (resolvedProjectId && resolvedProjectId !== tankProcess.projectId) {
-        throw new HTTPException(422, { message: "Tank process does not belong to the provided project", cause: "PROCESS_PROJECT_MISMATCH" });
-      }
-      if (resolvedTankId && resolvedTankId !== tankProcess.project.tankId) {
+      if (resolvedTankId && resolvedTankId !== tankProcess.tankId) {
         throw new HTTPException(422, { message: "Tank process does not belong to the provided tank", cause: "PROCESS_TANK_MISMATCH" });
       }
-      resolvedProjectId = tankProcess.projectId;
-      resolvedTankId = tankProcess.project.tankId;
-    } else if (resolvedProjectId) {
-      const project = await pgsql.tankProject.findFirst({ where: { id: resolvedProjectId, deletedAt: null }, select: { tankId: true } });
-      if (!project) throw new HTTPException(404, { message: "Tank project not found", cause: "PROJECT_NOT_FOUND" });
-      if (resolvedTankId && resolvedTankId !== project.tankId) {
-        throw new HTTPException(422, { message: "Project does not belong to the provided tank", cause: "PROJECT_TANK_MISMATCH" });
-      }
-      resolvedTankId = project.tankId;
+      resolvedTankId = tankProcess.tankId;
     }
 
     let tankNo: string | null = null;
@@ -136,7 +124,7 @@ export class InspectionRequestService {
       tankNo = tank.tankNo;
     }
 
-    return { tankNo, tankId: resolvedTankId, projectId: resolvedProjectId };
+    return { tankNo, tankId: resolvedTankId };
   }
 
   private static async assertUserInCompanyType(userId: string, companyType: CompanyType, errorMessage: string) {
@@ -173,7 +161,7 @@ export class InspectionRequestService {
   }
 
   static async createRequest(c: Context, data: CreateInspectionRequestRequest, files: File[], userId: string) {
-    const ctx = await this.resolveContext(data.tankId, data.projectId, data.tankProcessId);
+    const ctx = await this.resolveContext(data.tankId, data.tankProcessId);
     const tankNo = ctx.tankNo;
     await this.assertPersonnel(data);
 
@@ -226,7 +214,6 @@ export class InspectionRequestService {
           description,
           remarks: data.remarks ?? null,
           tank: ctx.tankId ? { connect: { id: ctx.tankId } } : undefined,
-          project: ctx.projectId ? { connect: { id: ctx.projectId } } : undefined,
           tankProcess: data.tankProcessId ? { connect: { id: data.tankProcessId } } : undefined,
           requestedByUser: { connect: { id: data.requestedBy ?? userId } },
           executionCompany: data.executionCompanyId ? { connect: { id: data.executionCompanyId } } : undefined,
@@ -286,12 +273,10 @@ export class InspectionRequestService {
       status: r.status,
       requestDate: r.requestDate,
       tankId: r.tankId,
-      projectId: r.projectId,
       tankProcessId: r.tankProcessId,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
       tank: r.tank ?? null,
-      project: r.project ?? null,
       tankProcess: r.tankProcess ?? null,
       requestedByUser: r.requestedByUser ?? null,
       summary: computeSummary(r.items, r.testRecords),
@@ -321,14 +306,14 @@ export class InspectionRequestService {
     const approverLogoUrl = approverCompany?.type === "OWNER" ? (approverCompany.logoFile?.url ?? null) : null;
     const inspectionLogoUrl = approverLogoUrl ?? (await InspectionRequestRepository.findOwnerCompanyLogoUrl());
 
-    // Contractor company for the clearance form's "Requested By" signature block:
-    // from the request's project, else the tank's most recent active project.
-    const contractorCompany = request.project?.contractorCompany ?? (request.tankId ? await InspectionRequestRepository.findTankContractorCompany(request.tankId) : null);
+    // Contractor for the clearance form's "Requested By" signature block: the tank's
+    // free-text contractor name.
+    const contractorName = request.tank?.contractorName ?? null;
 
     return {
       ...request,
       inspectionLogoUrl,
-      contractorCompany,
+      contractorName,
       signatoryTemplate: getSignatoryTemplate(request.testType),
       summary: computeSummary(request.items, request.testRecords),
     };
@@ -346,9 +331,8 @@ export class InspectionRequestService {
     }
 
     const nextTankId = data.tankId !== undefined ? data.tankId : request.tankId;
-    const nextProjectId = data.projectId !== undefined ? data.projectId : request.projectId;
     const nextProcessId = data.tankProcessId !== undefined ? data.tankProcessId : request.tankProcessId;
-    const ctx = await this.resolveContext(nextTankId, nextProjectId, nextProcessId);
+    const ctx = await this.resolveContext(nextTankId, nextProcessId);
     await this.assertPersonnel(data);
 
     // Mirror create semantics: an empty description means "auto-generate from objects".
@@ -392,7 +376,6 @@ export class InspectionRequestService {
           ...(data.testType && { testType: data.testType }),
           ...(data.requestDate && { requestDate: new Date(data.requestDate) }),
           tank: ctx.tankId ? { connect: { id: ctx.tankId } } : { disconnect: true },
-          project: ctx.projectId ? { connect: { id: ctx.projectId } } : { disconnect: true },
           ...(data.tankProcessId !== undefined && {
             tankProcess: data.tankProcessId ? { connect: { id: data.tankProcessId } } : { disconnect: true },
           }),

@@ -19,14 +19,7 @@ const baseInclude = {
       name: true,
       type: true,
       status: true,
-      projectId: true,
-      project: {
-        select: {
-          id: true,
-          projectNo: true,
-          tank: { select: { id: true, tankNo: true } },
-        },
-      },
+      tank: { select: { id: true, tankNo: true } },
     },
   },
   createdByUser: { select: { id: true, name: true } },

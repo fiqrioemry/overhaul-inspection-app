@@ -15,8 +15,6 @@ import {
   TankLocationEnum,
   TankServiceEnum,
   TankCategoryEnum,
-  TankProjectTypeEnum,
-  TankProjectStatusEnum,
   InspectionRequestTypeEnum,
 } from "../generated/prisma";
 import { hashPassword } from "../src/utils/hash";
@@ -594,14 +592,12 @@ async function main() {
     console.log(`  ✅ ${processCode} depends on: [${requiredCodes.join(", ")}]`);
   }
 
-  // ── Batch 3: Tank assets + projects ──────────────────────────────────────────
-  console.log("\n🛢️  Seeding tank assets and projects...");
+  // ── Batch 3: Tank assets + overhaul workflows ──────────────────────────────────────────
+  console.log("\n🛢️  Seeding tank assets and overhaul workflows...");
 
   const inspectorUser = await prisma.user.findFirst({ where: { role: RoleEnum.INSPECTOR, deletedAt: null } });
-  const contractorCo = await prisma.company.findFirst({ where: { name: "PT Jasa Karya Teknik", deletedAt: null } });
-  const inspectionCo = await prisma.company.findFirst({ where: { name: "PT Biro Klasifikasi Indonesia", deletedAt: null } });
 
-  // Tank = physical asset only. Overhaul scheduling/companies live on the project.
+  // Tank = physical asset plus its own overhaul workflow (TankProcess rows); contractor info lives on the tank.
   const tanksToSeed = [
     {
       tankNo: "TK-170",
@@ -627,7 +623,7 @@ async function main() {
       qcInspector: "QC Inspector Demo",
       contractorName: "PT Jasa Karya Teknik",
     },
-    // A10: existing operational tank — only routine monitoring, NO project / workflow.
+    // A10: existing operational tank — only routine monitoring, NO workflow.
     {
       tankNo: "A10",
       location: TankLocationEnum.PLADJU,
@@ -688,21 +684,8 @@ async function main() {
   }
   console.log(`  ✅ Shell courses: ${shellCourses.length} courses seeded`);
 
-  // ── Overhaul projects (each carries its own workflow) ────────────────────────
-  const projectsToSeed = [
-    {
-      tankNo: "TK-170",
-      projectNo: "OVH-TK-170-2026",
-      startDate: new Date("2026-06-01"),
-      estimatedFinishDate: new Date("2026-09-30"),
-    },
-    {
-      tankNo: "TK-101",
-      projectNo: "OVH-TK-101-2026",
-      startDate: new Date("2026-07-01"),
-      estimatedFinishDate: new Date("2026-10-31"),
-    },
-  ];
+  // ── Overhaul workflows (each OVERHAUL tank owns its processes directly) ──────
+  const overhaulTankNos = ["TK-170", "TK-101"];
 
   const activeTemplates = await prisma.processTemplate.findMany({
     where: { isActive: true, deletedAt: null },
@@ -710,40 +693,22 @@ async function main() {
     include: { processCriteria: true },
   });
 
-  for (const proj of projectsToSeed) {
-    const projectTank = await prisma.tank.findFirst({ where: { tankNo: proj.tankNo, deletedAt: null } });
-    if (!projectTank) continue;
+  // Rule-bound templates (e.g. STEAM_COIL) are opt-in, matching ProcessGenerationService.
+  const applicableTemplates = activeTemplates.filter((t) => !t.applicabilityRule);
 
-    let project = await prisma.tankProject.findFirst({ where: { projectNo: proj.projectNo } });
-    if (!project) {
-      project = await prisma.tankProject.create({
-        data: {
-          tankId: projectTank.id,
-          projectNo: proj.projectNo,
-          type: TankProjectTypeEnum.OVERHAUL,
-          status: TankProjectStatusEnum.IN_PROGRESS,
-          contractorCompanyId: contractorCo?.id,
-          inspectionCompanyId: inspectionCo?.id,
-          startDate: proj.startDate,
-          estimatedFinishDate: proj.estimatedFinishDate,
-          createdBy: inspectorUser?.id,
-        },
-      });
-      console.log(`  ✅ Project created: ${proj.projectNo}`);
-    }
-
-    // Rule-bound templates (e.g. STEAM_COIL) are opt-in, matching ProcessGenerationService.
-    const applicableTemplates = activeTemplates.filter((t) => !t.applicabilityRule);
+  for (const overhaulTankNo of overhaulTankNos) {
+    const overhaulTank = await prisma.tank.findFirst({ where: { tankNo: overhaulTankNo, deletedAt: null } });
+    if (!overhaulTank) continue;
 
     for (const template of applicableTemplates) {
       const existing = await prisma.tankProcess.findUnique({
-        where: { projectId_processTemplateId: { projectId: project.id, processTemplateId: template.id } },
+        where: { tankId_processTemplateId: { tankId: overhaulTank.id, processTemplateId: template.id } },
       });
       if (existing) continue;
 
       const tankProcess = await prisma.tankProcess.create({
         data: {
-          projectId: project.id,
+          tankId: overhaulTank.id,
           processTemplateId: template.id,
           name: template.name,
           type: template.type,
@@ -763,7 +728,7 @@ async function main() {
         });
       }
     }
-    console.log(`  ✅ Workflow generated for ${proj.projectNo}`);
+    console.log(`  ✅ Workflow generated for ${overhaulTankNo}`);
   }
 
   // ── Batch 5: Inspection form templates ───────────────────────────────────────

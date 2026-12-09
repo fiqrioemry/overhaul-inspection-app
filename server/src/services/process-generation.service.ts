@@ -11,8 +11,8 @@ function isDefaultTemplate(applicabilityRule: string | null): boolean {
 
 export class ProcessGenerationService {
   /**
-   * Generate TankProcess rows (and their default checklist results) for a project.
-   * Idempotent: templates already present on the project are skipped.
+   * Generate TankProcess rows (and their default checklist results) for a tank.
+   * Idempotent: templates already present on the tank are skipped.
    *
    * - templateIds omitted/empty → generate every template without an applicabilityRule.
    * - templateIds provided      → generate exactly the selected active templates (explicit
@@ -21,9 +21,9 @@ export class ProcessGenerationService {
    * All generated processes start as NOT_STARTED — there is no LOCKED gating; dependency
    * checks are enforced later at review/completion via the eligibility service.
    */
-  static async generateProcessesForProject(
+  static async generateProcessesForTank(
     tx: Prisma.TransactionClient,
-    projectId: string,
+    tankId: string,
     templateIds?: string[],
   ): Promise<number> {
     const templates = await tx.processTemplate.findMany({
@@ -38,7 +38,7 @@ export class ProcessGenerationService {
       : templates.filter((t) => isDefaultTemplate(t.applicabilityRule));
 
     const existing = await tx.tankProcess.findMany({
-      where: { projectId },
+      where: { tankId },
       select: { processTemplateId: true },
     });
     const existingTemplateIds = new Set(existing.map((p) => p.processTemplateId));
@@ -49,7 +49,7 @@ export class ProcessGenerationService {
 
       const tankProcess = await tx.tankProcess.create({
         data: {
-          projectId,
+          tankId,
           processTemplateId: template.id,
           name: template.name,
           type: template.type,

@@ -17,8 +17,7 @@ export const shellCourseInput = z.object({
 });
 export type ShellCourseInput = z.infer<typeof shellCourseInput>;
 
-// Tank is now a physical asset registry only. Project/engagement fields
-// (contractor, inspection company, schedule dates, workflow) live on TankProject.
+// A tank owns its own process workflow (TankProcess); there is no project layer.
 export const createTankRequest = z.object({
   tankNo: z.string().min(1).max(50),
   location: z.nativeEnum(TankLocationEnum).optional(),
@@ -50,3 +49,10 @@ export const listTanksQuery = z.object({
   limit: z.string().default("10").transform(Number),
 });
 export type ListTanksQuery = z.infer<typeof listTanksQuery>;
+
+export const generateTankProcessesRequest = z.object({
+  // Omitted/empty = generate the default set (templates without an applicabilityRule).
+  // Provided = generate exactly these templates (e.g. adding one process at a time).
+  processTemplateIds: z.array(z.string()).optional(),
+});
+export type GenerateTankProcessesRequest = z.infer<typeof generateTankProcessesRequest>;

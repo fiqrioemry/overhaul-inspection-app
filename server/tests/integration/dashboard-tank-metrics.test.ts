@@ -13,17 +13,19 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { pgsql } from "@/lib/database";
-import { TankCategoryEnum, TankLocationEnum, TankProjectStatusEnum } from "generated/prisma";
+import { ProcessStatusEnum, ProcessType, TankCategoryEnum, TankLocationEnum } from "generated/prisma";
 import { DashboardService, foldTankLocationCounts } from "@/modules/dashboard/dashboard.service";
 import type { DashboardSummary } from "@/modules/dashboard/dashboard.types";
 
 const createdTankIds: string[] = [];
+const createdTemplateIds: string[] = [];
 
 async function createTank(options: {
   category: TankCategoryEnum;
   location?: TankLocationEnum | null;
   deleted?: boolean;
-  project?: { status: TankProjectStatusEnum; deleted?: boolean };
+  /** One TankProcess is created per entry, each backed by its own throwaway template. */
+  processes?: ProcessStatusEnum[];
 }) {
   const tank = await pgsql.tank.create({
     data: {
@@ -35,13 +37,19 @@ async function createTank(options: {
   });
   createdTankIds.push(tank.id);
 
-  if (options.project) {
-    await pgsql.tankProject.create({
+  for (const [index, status] of (options.processes ?? []).entries()) {
+    const template = await pgsql.processTemplate.create({
+      data: { code: `TEST-DASH-TPL-${crypto.randomUUID()}`, name: `Dash Template ${index}`, type: ProcessType.WORK, sequenceOrder: index + 1 },
+    });
+    createdTemplateIds.push(template.id);
+    await pgsql.tankProcess.create({
       data: {
-        projectNo: `TEST-DASH-PRJ-${crypto.randomUUID()}`,
         tankId: tank.id,
-        status: options.project.status,
-        deletedAt: options.project.deleted ? new Date() : null,
+        processTemplateId: template.id,
+        name: `Dash Process ${index}`,
+        type: ProcessType.WORK,
+        sequenceOrder: index + 1,
+        status,
       },
     });
   }
@@ -57,13 +65,13 @@ beforeAll(async () => {
   // 1-2: plainly under overhaul, one per site.
   await createTank({ category: TankCategoryEnum.OVERHAUL, location: TankLocationEnum.SUNGAI_GERONG });
   await createTank({ category: TankCategoryEnum.OVERHAUL, location: TankLocationEnum.PLADJU });
-  // 3: overhaul finished — NON_OVERHAUL with a COMPLETED project behind it.
+  // 3: overhaul finished — OVERHAUL with every process COMPLETED.
   await createTank({
-    category: TankCategoryEnum.NON_OVERHAUL,
+    category: TankCategoryEnum.OVERHAUL,
     location: TankLocationEnum.SUNGAI_GERONG,
-    project: { status: TankProjectStatusEnum.COMPLETED },
+    processes: [ProcessStatusEnum.COMPLETED, ProcessStatusEnum.COMPLETED],
   });
-  // 4-5: not under overhaul and never had a project, but still occupy a site.
+  // 4-5: not under overhaul, but still occupy a site.
   await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: TankLocationEnum.PLADJU });
   await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: TankLocationEnum.SUNGAI_GERONG });
   // 6: soft-deleted — must not reach any count, despite matching both metrics.
@@ -71,38 +79,35 @@ beforeAll(async () => {
     category: TankCategoryEnum.OVERHAUL,
     location: TankLocationEnum.SUNGAI_GERONG,
     deleted: true,
-    project: { status: TankProjectStatusEnum.COMPLETED },
+    processes: [ProcessStatusEnum.COMPLETED],
   });
-  // 7: completed but sited nowhere — counts as completed, counts at neither location.
-  await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: null, project: { status: TankProjectStatusEnum.COMPLETED } });
-  // 8: under overhaul with a still-running project — in progress, not completed.
+  // 7: completed but sited nowhere — counts as completed and `unassigned`, at neither site.
+  await createTank({ category: TankCategoryEnum.OVERHAUL, location: null, processes: [ProcessStatusEnum.COMPLETED] });
+  // 8: under overhaul with an unfinished process — in progress, not completed.
   await createTank({
     category: TankCategoryEnum.OVERHAUL,
     location: TankLocationEnum.PLADJU,
-    project: { status: TankProjectStatusEnum.IN_PROGRESS },
+    processes: [ProcessStatusEnum.COMPLETED, ProcessStatusEnum.IN_PROGRESS],
   });
-  // 9: its only COMPLETED project is soft-deleted — must not count as completed.
-  await createTank({
-    category: TankCategoryEnum.NON_OVERHAUL,
-    location: TankLocationEnum.PLADJU,
-    project: { status: TankProjectStatusEnum.COMPLETED, deleted: true },
-  });
-  // 10: under overhaul but sited nowhere — belongs to `unassigned`, never to a site.
+  // 9: NON_OVERHAUL with a completed process — not an overhaul, so never "completed".
+  await createTank({ category: TankCategoryEnum.NON_OVERHAUL, location: TankLocationEnum.PLADJU, processes: [ProcessStatusEnum.COMPLETED] });
+  // 10: under overhaul, no processes yet, sited nowhere — `unassigned`, and not completed.
   await createTank({ category: TankCategoryEnum.OVERHAUL, location: null });
 
   after = await DashboardService.getSummary();
 });
 
 afterAll(async () => {
-  // TankProject cascades from Tank, so deleting the tanks is enough.
+  // TankProcess cascades from Tank; templates are removed afterwards.
   await pgsql.tank.deleteMany({ where: { id: { in: createdTankIds } } });
+  await pgsql.processTemplate.deleteMany({ where: { id: { in: createdTemplateIds } } });
   await pgsql.$disconnect();
 });
 
 describe("DashboardService.getSummary — tank metrics", () => {
   test("under-overhaul count includes only tanks whose category is OVERHAUL (case 1)", () => {
-    // Fixtures 1, 2, 8 and 10. Fixture 6 matches the category but is soft-deleted.
-    expect(after.tanks.underOverhaul - baseline.tanks.underOverhaul).toBe(4);
+    // Fixtures 1, 2, 3, 7, 8 and 10. Fixture 6 matches the category but is soft-deleted.
+    expect(after.tanks.underOverhaul - baseline.tanks.underOverhaul).toBe(6);
   });
 
   test("the 'in progress' figure is the same count as the card's primary value (case 2)", async () => {
@@ -112,9 +117,9 @@ describe("DashboardService.getSummary — tank metrics", () => {
     expect(after.tanks.underOverhaul).toBe(direct);
   });
 
-  test("completed count includes only tanks with a completed overhaul (case 3)", () => {
-    // Fixtures 3 and 7. Fixture 8 is still running, fixture 9's project is soft-deleted,
-    // and the other NON_OVERHAUL tanks never had a project at all.
+  test("completed count includes only overhaul tanks whose processes are all completed (case 3)", () => {
+    // Fixtures 3 and 7. Fixture 8 is still running, fixture 10 has no processes, fixture 9 is
+    // not an overhaul tank and fixture 6 is soft-deleted.
     expect(after.tanks.completed - baseline.tanks.completed).toBe(2);
   });
 
@@ -122,14 +127,14 @@ describe("DashboardService.getSummary — tank metrics", () => {
     // Ten tanks created, one of them soft-deleted.
     expect(after.tanks.total - baseline.tanks.total).toBe(9);
     // Fixture 6 would otherwise have added to underOverhaul, completed and Sungai Gerong.
-    expect(after.tanks.underOverhaul - baseline.tanks.underOverhaul).toBe(4);
+    expect(after.tanks.underOverhaul - baseline.tanks.underOverhaul).toBe(6);
     expect(after.tanks.completed - baseline.tanks.completed).toBe(2);
-    expect(after.tanks.byLocation.sungaiGerong - baseline.tanks.byLocation.sungaiGerong).toBe(1);
+    expect(after.tanks.byLocation.sungaiGerong - baseline.tanks.byLocation.sungaiGerong).toBe(2);
   });
 
   test("Sungai Gerong count is correct (case 5)", () => {
-    // Only fixture 1 — fixtures 3 and 5 sit at the same site but are not under overhaul.
-    expect(after.tanks.byLocation.sungaiGerong - baseline.tanks.byLocation.sungaiGerong).toBe(1);
+    // Fixtures 1 and 3 — fixture 5 sits at the same site but is not under overhaul.
+    expect(after.tanks.byLocation.sungaiGerong - baseline.tanks.byLocation.sungaiGerong).toBe(2);
   });
 
   test("Pladju count is correct (case 6)", () => {
@@ -157,8 +162,8 @@ describe("DashboardService.getSummary — tank metrics", () => {
   });
 
   test("a tank under overhaul with no location is kept under `unassigned` (case 9)", () => {
-    // Fixture 10 only — fixture 7 has no location either but is not under overhaul.
-    expect(after.tanks.byLocation.unassigned - baseline.tanks.byLocation.unassigned).toBe(1);
+    // Fixtures 7 and 10.
+    expect(after.tanks.byLocation.unassigned - baseline.tanks.byLocation.unassigned).toBe(2);
   });
 
   test("every bucket is always present as a number, including in the live response (case 10)", () => {

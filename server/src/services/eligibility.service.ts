@@ -34,7 +34,7 @@ export class EligibilityService {
   static async checkEligibility(tankProcessId: string): Promise<EligibilityResult> {
     const tankProcess = await pgsql.tankProcess.findUnique({
       where: { id: tankProcessId },
-      include: { project: { select: { id: true, tank: { select: { id: true, tankNo: true } } } } },
+      select: { id: true, tankId: true, processTemplateId: true },
     });
 
     if (!tankProcess) {
@@ -99,8 +99,8 @@ export class EligibilityService {
     for (const dep of processDeps) {
       const dependedProcess = await pgsql.tankProcess.findUnique({
         where: {
-          projectId_processTemplateId: {
-            projectId: tankProcess.projectId,
+          tankId_processTemplateId: {
+            tankId: tankProcess.tankId,
             processTemplateId: dep.requiredProcessTemplateId,
           },
         },

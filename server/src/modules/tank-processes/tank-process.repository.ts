@@ -6,60 +6,27 @@ export class TankProcessRepository {
     return pgsql.tankProcess.findUnique({
       where: { id },
       include: {
-        project: {
-          select: {
-            id: true,
-            projectNo: true,
-            type: true,
-            status: true,
-            tank: { select: { id: true, tankNo: true } },
-          },
-        },
+        tank: { select: { id: true, tankNo: true } },
         processTemplate: true,
         _count: { select: { checklistResults: true, findings: true, inspectionRequests: true } },
       },
     });
   }
 
-  // Ownership lookup for the tank-scoped routes: carries the owning project's tankId and both
-  // soft-delete markers so the service can tell "no such process" apart from "belongs to another
-  // tank" and from "its tank/project is soft-deleted" without a second round trip.
+  // Ownership lookup for the tank-scoped routes: carries tankId and the tank's soft-delete
+  // marker so the service can tell "no such process" apart from "belongs to another tank" and
+  // from "its tank is soft-deleted" without a second round trip.
   static async findByIdWithOwner(id: string) {
     return pgsql.tankProcess.findUnique({
       where: { id },
       select: {
         id: true,
-        projectId: true,
+        tankId: true,
         status: true,
         startDate: true,
         finishDate: true,
-        project: {
-          select: {
-            id: true,
-            tankId: true,
-            status: true,
-            deletedAt: true,
-            tank: { select: { id: true, deletedAt: true } },
-          },
-        },
+        tank: { select: { id: true, deletedAt: true } },
       },
-    });
-  }
-
-  static async findByProjectId(projectId: string) {
-    return pgsql.tankProcess.findMany({
-      where: { projectId },
-      orderBy: { sequenceOrder: "asc" },
-      include: {
-        processTemplate: { select: { code: true, name: true, isOptional: true } },
-        _count: { select: { checklistResults: true, findings: true } },
-      },
-    });
-  }
-
-  static async findByProjectAndTemplate(projectId: string, processTemplateId: string) {
-    return pgsql.tankProcess.findUnique({
-      where: { projectId_processTemplateId: { projectId, processTemplateId } },
     });
   }
 

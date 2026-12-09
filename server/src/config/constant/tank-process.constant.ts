@@ -6,7 +6,7 @@ const tankProcessSuccessMessage = {
   UPDATE_PROCESS_DATES: "Process dates updated successfully",
   GET_ELIGIBILITY: "Eligibility checked successfully",
   GET_CHECKLIST: "Checklist retrieved successfully",
-  DELETE_PROCESS: "Process removed from project successfully",
+  DELETE_PROCESS: "Process removed from tank successfully",
 };
 
 // Safe message for a lost optimistic-concurrency race — the client re-reads and retries.

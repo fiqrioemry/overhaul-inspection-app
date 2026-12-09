@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { responseOK, responseCreated } from "@/utils/response";
 import { TankService } from "./tank.service";
 import { TankAIService } from "./tank-ai.service";
-import { createTankRequest, updateTankRequest, listTanksQuery } from "./tank.schema";
+import { createTankRequest, updateTankRequest, listTanksQuery, generateTankProcessesRequest } from "./tank.schema";
 import { tankSuccessMessage } from "@/config/constant/tank.constant";
 
 function extractFiles(body: Record<string, unknown>): File[] {
@@ -95,6 +95,20 @@ export class TankController {
     const id = c.req.param("id");
     const processes = await TankService.getTankProcesses(id);
     return responseOK(c, tankSuccessMessage.GET_TANK_PROCESSES, processes);
+  }
+
+  static async getAvailableTemplates(c: Context) {
+    const id = c.req.param("id");
+    const templates = await TankService.getAvailableTemplates(id);
+    return responseOK(c, tankSuccessMessage.GET_AVAILABLE_TEMPLATES, templates);
+  }
+
+  static async generateProcesses(c: Context) {
+    const id = c.req.param("id");
+    const body = await c.req.json().catch(() => ({}));
+    const data = generateTankProcessesRequest.parse(body);
+    const result = await TankService.generateProcesses(id, data.processTemplateIds);
+    return responseOK(c, tankSuccessMessage.GENERATE_PROCESSES, result);
   }
 
   static async updateTank(c: Context) {
