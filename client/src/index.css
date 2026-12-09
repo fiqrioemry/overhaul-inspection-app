@@ -42,6 +42,11 @@
   --chart-3: rgb(29, 78, 216);
   --chart-4: rgb(30, 64, 175);
   --chart-5: rgb(30, 58, 138);
+  /* Workflow status marks (charts, progress bars). Validated for CVD separation and >= 3:1 on the
+     light surface; Not Started is a deliberate neutral and always ships with a label. */
+  --status-not-started: #7c8698;
+  --status-in-progress: #3b82f6;
+  --status-completed: #16a34a;
   --sidebar: rgb(249, 250, 251);
   --sidebar-foreground: rgb(51, 51, 51);
   --sidebar-primary: rgb(59, 130, 246);
@@ -97,6 +102,9 @@
   --chart-3: rgb(37, 99, 235);
   --chart-4: rgb(29, 78, 216);
   --chart-5: rgb(30, 64, 175);
+  --status-not-started: #6b7385;
+  --status-in-progress: #3b82f6;
+  --status-completed: #16a34a;
   --sidebar: rgb(23, 23, 23);
   --sidebar-foreground: rgb(229, 229, 229);
   --sidebar-primary: rgb(59, 130, 246);
@@ -150,6 +158,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-status-not-started: var(--status-not-started);
+  --color-status-in-progress: var(--status-in-progress);
+  --color-status-completed: var(--status-completed);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -160,6 +171,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --font-sans: var(--font-sans);
+  /* Proportional sans for data-dense views (dashboard); identifiers keep font-mono. */
+  --font-ui: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
 

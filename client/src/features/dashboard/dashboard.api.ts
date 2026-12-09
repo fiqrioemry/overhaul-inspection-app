@@ -2,6 +2,19 @@
 import api from "@/lib/axios";
 import type { ResponseSuccess } from "@/types/response.type";
 
+export interface ProcessStatusCounts {
+  total: number;
+  notStarted: number;
+  inProgress: number;
+  completed: number;
+}
+
+export interface LocationProgress {
+  location: "SUNGAI_GERONG" | "PLADJU" | null;
+  tanks: number;
+  processes: ProcessStatusCounts;
+}
+
 export interface DashboardSummary {
   tanks: {
     total: number;
@@ -10,6 +23,10 @@ export interface DashboardSummary {
     underOverhaul: number;
     /** Overhaul tanks whose processes are all COMPLETED (at least one process). */
     completed: number;
+    /** Overhaul tanks with work under way: something started, something still unfinished. */
+    inProgress: number;
+    /** Overhaul tanks with no started process. completed + inProgress + notStarted = underOverhaul. */
+    notStarted: number;
     /**
      * `underOverhaul` split per site — the values sum back to it. `unassigned` holds tanks
      * under overhaul with no location set. All keys are always present, zero included.
@@ -20,10 +37,10 @@ export interface DashboardSummary {
       unassigned: number;
     };
   };
-  processes: {
-    total: number;
-    completed: number;
-  };
+  /** Processes of the tanks under overhaul; the three statuses sum to total. */
+  processes: ProcessStatusCounts;
+  /** Sungai Gerong and Pladju always; `location: null` only when tanks without a site exist. */
+  locations: LocationProgress[];
   inspectionRequests: {
     pending: number;
   };
