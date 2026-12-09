@@ -187,9 +187,15 @@ export async function getAvailableProcessTemplates(tankId: string): Promise<Avai
   return res.data.data!;
 }
 
+export interface GenerateTankProcessesResult {
+  generated: number;
+  /** How many distinct templates were asked for; null when the default set was generated. */
+  requested: number | null;
+}
+
 // Idempotent. Without processTemplateIds the server generates the default workflow; with it, exactly
-// those templates (one at a time for "Add Process").
-export async function generateTankProcesses(tankId: string, processTemplateIds?: string[]): Promise<{ generated: number }> {
-  const res = await api.post<ResponseSuccess<{ generated: number }>>(`/tanks/${tankId}/processes/generate`, { processTemplateIds });
+// those templates (any number at once for "Add Process"; an empty list is rejected).
+export async function generateTankProcesses(tankId: string, processTemplateIds?: string[]): Promise<GenerateTankProcessesResult> {
+  const res = await api.post<ResponseSuccess<GenerateTankProcessesResult>>(`/tanks/${tankId}/processes/generate`, { processTemplateIds });
   return res.data.data!;
 }

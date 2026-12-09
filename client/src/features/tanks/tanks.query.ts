@@ -95,7 +95,13 @@ export function useGenerateTankProcesses() {
   return useMutation({
     mutationFn: ({ id, processTemplateIds }: { id: string; processTemplateIds?: string[] }) => generateTankProcesses(id, processTemplateIds),
     onSuccess: (res) => {
-      toast.success(res.generated > 0 ? `${res.generated} process(es) added.` : "No new process was added — it may already be on the tank.");
+      if (res.generated === 0) {
+        toast.info("No new process was added — they may already be on the tank.");
+      } else if (res.requested !== null && res.generated < res.requested) {
+        toast.success(`${res.generated} of ${res.requested} processes added; the rest were already on the tank or are no longer available.`);
+      } else {
+        toast.success(res.generated === 1 ? "1 process added." : `${res.generated} processes added.`);
+      }
       queryClient.invalidateQueries({ queryKey: TANK_KEYS.all });
       queryClient.invalidateQueries({ queryKey: PROCESS_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
