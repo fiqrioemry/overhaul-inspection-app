@@ -1,7 +1,6 @@
 // src/features/tanks/components/TankProcessList.tsx
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronRight, Plus, Trash2, Workflow } from "lucide-react";
+import { Plus, Trash2, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
@@ -14,7 +13,6 @@ import { useTankProcesses, useDeleteTankProcess } from "@/features/tank-processe
 import { useGenerateTankProcesses } from "@/features/tanks/tanks.query";
 import type { TankProcessSummary } from "@/features/tank-processes/tank-processes.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
-import { ROUTES } from "@/constants/route.constant";
 
 interface TankProcessListProps {
   tankId: string;
@@ -71,9 +69,7 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {processes.map((proc) => {
-                const detailPath = ROUTES.PROCESS_DETAIL.replace(":tankId", tankId).replace(":processId", proc.id);
-                return (
+              {processes.map((proc) => (
                   <tr key={proc.id} className="hover:bg-muted/20">
                     <td className="px-4 py-2 text-muted-foreground">{proc.sequenceOrder}</td>
                     <td className="px-4 py-2 font-medium">
@@ -93,14 +89,10 @@ export default function TankProcessList({ tankId }: TankProcessListProps) {
                             </Button>
                           </PermissionGate>
                         )}
-                        <Link to={detailPath} className="inline-flex items-center text-xs text-primary hover:underline">
-                          View <ChevronRight className="h-3 w-3" />
-                        </Link>
                       </div>
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </div>

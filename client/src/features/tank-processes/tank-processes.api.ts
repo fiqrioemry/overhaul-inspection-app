@@ -25,7 +25,6 @@ export interface TankProcessSummary {
   createdAt: string;
   updatedAt: string;
   processTemplate: ProcessTemplate;
-  _count: { findings: number };
 }
 
 export interface TankProcessDetail extends TankProcessSummary {

@@ -24,11 +24,6 @@ export const PERMISSIONS = {
   DAILY_REPORT_DELETE: "daily_report.delete",
   DAILY_REPORT_PRINT: "daily_report.print",
 
-  FINDING_CREATE: "finding.create",
-  FINDING_READ: "finding.read",
-  FINDING_UPDATE: "finding.update",
-  FINDING_CLOSE: "finding.close",
-  FINDING_DELETE: "finding.delete",
 
   INSPECTION_REQUEST_CREATE: "inspection_request.create",
   INSPECTION_REQUEST_READ: "inspection_request.read",

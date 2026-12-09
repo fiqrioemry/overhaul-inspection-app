@@ -6,8 +6,6 @@ import type { PaginatedResponse } from "@/types/pagination.type";
 export type NotificationType =
   | "INSPECTION_REVIEW_REQUESTED"
   | "INSPECTION_REVIEWED"
-  | "FINDING_CREATED"
-  | "FINDING_STATUS_UPDATED"
   | "TEST_RESULT_UPDATED"
   | "RADIOGRAPHY_RESULT_UPDATED"
   | (string & Record<never, never>);

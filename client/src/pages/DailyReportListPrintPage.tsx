@@ -6,10 +6,8 @@ import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
 import { useDailyReports } from "@/features/daily-reports/daily-reports.query";
-import { ACTIVITY_LABEL } from "@/features/daily-reports/daily-report.constants";
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
-import type { DailyActivityType } from "@/features/daily-reports/daily-reports.api";
 
 export default function DailyReportListPrintPage() {
   const navigate = useNavigate();
@@ -17,12 +15,10 @@ export default function DailyReportListPrintPage() {
 
   const startDate = searchParams.get("startDate") ?? undefined;
   const endDate = searchParams.get("endDate") ?? undefined;
-  const activityType = (searchParams.get("activityType") ?? undefined) as DailyActivityType | undefined;
 
   const { data, isLoading, isError, refetch } = useDailyReports({
     startDate,
     endDate,
-    activityType,
     page: 1,
     limit: 500,
   });
@@ -125,11 +121,6 @@ export default function DailyReportListPrintPage() {
                   {periodLabel}
                 </p>
               )}
-              {activityType && (
-                <p style={{ fontSize: "11px" }} className="text-gray-500">
-                  Jenis Kegiatan: {ACTIVITY_LABEL[activityType] ?? activityType}
-                </p>
-              )}
             </div>
           </div>
         </div>
@@ -152,9 +143,6 @@ export default function DailyReportListPrintPage() {
                     <th className="border border-gray-300 px-2 py-2 text-left w-16" style={{ fontSize: "10px", fontWeight: 600 }}>
                       Tank
                     </th>
-                    {/* <th className="border border-gray-300 px-2 py-2 text-left w-24" style={{ fontSize: "10px", fontWeight: 600 }}>
-                      Jenis Kegiatan
-                    </th> */}
                     <th className="border border-gray-300 px-2 py-2 text-left" style={{ fontSize: "10px", fontWeight: 600 }}>
                       Uraian Kegiatan
                     </th>
@@ -172,11 +160,8 @@ export default function DailyReportListPrintPage() {
                       <td className="border border-gray-300 px-2 py-2 font-medium text-gray-900" style={{ fontSize: "10px" }}>
                         {report.tank?.tankNo ?? "—"}
                       </td>
-                      {/* <td className="border border-gray-300 px-2 py-2 text-gray-900" style={{ fontSize: "10px" }}>
-                        {ACTIVITY_LABEL[report.activityType] ?? report.activityType.replace(/_/g, " ")}
-                      </td> */}
                       <td className="border border-gray-300 px-2 py-2 text-gray-800" style={{ fontSize: "10px" }}>
-                        {report.title || "—"}
+                        {report.description || "—"}
                       </td>
                     </tr>
                   ))}

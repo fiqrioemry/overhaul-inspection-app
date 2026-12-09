@@ -32,13 +32,11 @@ import TankListPage from "@/pages/TankListPage";
 import TankCreatePage from "@/pages/TankCreatePage";
 import TankEditPage from "@/pages/TankEditPage";
 import TankDetailPage from "@/pages/TankDetailPage";
-import TankProcessDetailPage from "@/pages/TankProcessDetailPage";
 import InspectionRequestListPage from "@/pages/InspectionRequestListPage";
 import InspectionRequestCreatePage from "@/pages/InspectionRequestCreatePage";
 import InspectionRequestEditPage from "@/pages/InspectionRequestEditPage";
 import InspectionRequestDetailPage from "@/pages/InspectionRequestDetailPage";
 import InspectionRequestPrintPage from "@/pages/InspectionRequestPrintPage";
-import FindingListPage from "@/pages/FindingListPage";
 import DailyReportListPage from "@/pages/DailyReportListPage";
 import DailyReportCreatePage from "@/pages/DailyReportCreatePage";
 import DailyReportDetailPage from "@/pages/DailyReportDetailPage";
@@ -117,7 +115,6 @@ export default function AppRouter() {
             <Route element={<PermissionRoute permission={PERMISSIONS.TANK_READ} />}>
               <Route path={ROUTES.TANKS} element={<TankListPage />} />
               <Route path={ROUTES.TANK_DETAIL} element={<TankDetailPage />} />
-              <Route path={ROUTES.PROCESS_DETAIL} element={<TankProcessDetailPage />} />
             </Route>
             <Route element={<PermissionRoute permission={PERMISSIONS.TANK_CREATE} />}>
               <Route path={ROUTES.TANK_CREATE} element={<TankCreatePage />} />
@@ -136,11 +133,6 @@ export default function AppRouter() {
             <Route element={<PermissionRoute permission={PERMISSIONS.INSPECTION_REQUEST_READ} />}>
               <Route path={ROUTES.INSPECTION_REQUESTS} element={<InspectionRequestListPage />} />
               <Route path={ROUTES.INSPECTION_REQUEST_DETAIL} element={<InspectionRequestDetailPage />} />
-            </Route>
-
-            {/* Findings */}
-            <Route element={<PermissionRoute permission={PERMISSIONS.FINDING_READ} />}>
-              <Route path={ROUTES.FINDINGS} element={<FindingListPage />} />
             </Route>
 
             {/* Daily Reports */}

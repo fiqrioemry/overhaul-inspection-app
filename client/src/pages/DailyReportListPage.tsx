@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileText, Pencil, Trash2, Eye, Printer, Plus, ArrowUp, ArrowDown, Download, Loader2 } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import DateRangeFilter from "@/components/fields/DateRangeFilter";
@@ -13,21 +12,17 @@ import EmptyState from "@/components/common/EmptyState";
 import Pagination from "@/components/common/Pagination";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import PermissionGate from "@/components/common/PermissionGate";
-import { ACTIVITY_OPTIONS, ACTIVITY_LABEL } from "@/features/daily-reports/daily-report.constants";
 import { useDailyReports, useDeleteDailyReport, useDownloadDailyReportAttachments } from "@/features/daily-reports/daily-reports.query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { format } from "date-fns";
 import { PERMISSIONS } from "@/constants/permission.constant";
 import { ROUTES } from "@/constants/route.constant";
-import type { DailyActivityType, DailyReportSummary } from "@/features/daily-reports/daily-reports.api";
-
-const ACTIVITY_FILTER_OPTIONS = [{ label: "All Types", value: "ALL" }, ...ACTIVITY_OPTIONS];
+import type { DailyReportSummary } from "@/features/daily-reports/daily-reports.api";
 
 export default function DailyReportListPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [activityType, setActivityType] = useState<string>("ALL");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const [dateSort, setDateSort] = useState<"asc" | "desc">("desc");
@@ -53,7 +48,6 @@ export default function DailyReportListPage() {
     limit: 20,
     orderBy: "reportDate",
     sortBy: dateSort,
-    ...(activityType !== "ALL" && { activityType: activityType as DailyActivityType }),
     ...(debouncedSearch && { search: debouncedSearch }),
     ...(startDate && { startDate }),
     ...(endDate && { endDate }),
@@ -68,19 +62,17 @@ export default function DailyReportListPage() {
     const params = new URLSearchParams();
     if (startDate) params.set("startDate", startDate);
     if (endDate) params.set("endDate", endDate);
-    if (activityType !== "ALL") params.set("activityType", activityType);
     navigate(`${ROUTES.DAILY_REPORT_LIST_PRINT}?${params.toString()}`);
   }
 
   function resetFilters() {
     setSearch("");
-    setActivityType("ALL");
     setStartDate("");
     setEndDate("");
     setPage(1);
   }
 
-  const hasActiveFilter = Boolean(search) || activityType !== "ALL" || Boolean(startDate) || Boolean(endDate);
+  const hasActiveFilter = Boolean(search) || Boolean(startDate) || Boolean(endDate);
 
   return (
     <div className="space-y-6">
@@ -98,7 +90,7 @@ export default function DailyReportListPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <Input
-          placeholder="Search by tank, title, or description..."
+          placeholder="Search by tank, description, or remarks..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -106,25 +98,6 @@ export default function DailyReportListPage() {
           }}
           className="max-w-xs"
         />
-        <Select
-          value={activityType}
-          onValueChange={(v) => {
-            setActivityType(v);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger className="w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ACTIVITY_FILTER_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
         <DateRangeFilter
           startDate={startDate}
           endDate={endDate}
@@ -165,9 +138,8 @@ export default function DailyReportListPage() {
                       </button>
                     </th>
                     <th className="px-4 py-3 text-left font-medium">Tank</th>
-                    <th className="px-4 py-3 text-left font-medium">Activity Type</th>
-                    <th className="px-4 py-3 text-left font-medium">Title</th>
                     <th className="px-4 py-3 text-left font-medium">Description</th>
+                    <th className="px-4 py-3 text-left font-medium">Remarks</th>
                     <th className="px-4 py-3 text-left font-medium">Inspector</th>
                     <th className="px-4 py-3"></th>
                   </tr>
@@ -177,16 +149,13 @@ export default function DailyReportListPage() {
                     <tr key={report.id} className="hover:bg-muted/20">
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{format(new Date(report.reportDate), "dd MMM yyyy")}</td>
                       <td className="px-4 py-3 font-mono text-xs font-medium">{report.tank?.tankNo ?? "—"}</td>
-                      <td className="px-4 py-3">
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded">{ACTIVITY_LABEL[report.activityType] ?? report.activityType.replace(/_/g, " ")}</span>
-                      </td>
                       <td className="px-4 py-3 max-w-xs">
-                        <p className="line-clamp-2 text-xs font-medium">{report.title || "—"}</p>
+                        <p className="line-clamp-2 text-xs font-medium">{report.description || "—"}</p>
                       </td>
                       <td className="px-4 py-3 max-w-sm">
                         <p className="line-clamp-2 text-xs">
-                          {report.description
-                            ? report.description
+                          {report.remarks
+                            ? report.remarks
                                 .replace(/<[^>]+>/g, " ")
                                 .replace(/\s+/g, " ")
                                 .trim()
@@ -238,7 +207,7 @@ export default function DailyReportListPage() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Delete Daily Report"
-        description={`Delete the report dated "${deleteTarget ? format(new Date(deleteTarget.reportDate), "dd MMM yyyy") : ""}" (${deleteTarget ? ACTIVITY_LABEL[deleteTarget.activityType] : ""})? This cannot be undone.`}
+        description={`Delete the report dated "${deleteTarget ? format(new Date(deleteTarget.reportDate), "dd MMM yyyy") : ""}"? This cannot be undone.`}
         confirmLabel="Delete"
         variant="destructive"
         loading={deleteMutation.isPending}

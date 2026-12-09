@@ -47,13 +47,13 @@ export interface TankSummary {
   qcInspector: string | null;
   contractorName: string | null;
   createdAt: string;
-  _count: { processes: number; findings: number };
+  _count: { processes: number };
 }
 
 export interface TankDetail extends TankSummary {
   shellCourses: ShellCourse[];
   attachments: TankAttachment[];
-  _count: { processes: number; findings: number; dailyReports: number };
+  _count: { processes: number; dailyReports: number };
 }
 
 export interface TankExtractResult {

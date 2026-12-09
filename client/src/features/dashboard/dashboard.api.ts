@@ -24,10 +24,6 @@ export interface DashboardSummary {
     total: number;
     completed: number;
   };
-  findings: {
-    open: number;
-    critical: number;
-  };
   inspectionRequests: {
     pending: number;
   };
@@ -51,7 +47,6 @@ export interface TankProgressRow {
     sequenceOrder: number;
     status: string;
   }>;
-  _count: { findings: number };
   /** True when the tank has at least one process and every one of them is COMPLETED. */
   allProcessesCompleted: boolean;
   /**
@@ -62,25 +57,9 @@ export interface TankProgressRow {
   displayProcess: { id: string; name: string; sequenceOrder: number; status: string } | null;
 }
 
-export interface FindingSummaryData {
-  byStatus: Array<{ status: string; count: number }>;
-  bySeverity: Array<{ severity: string; count: number }>;
-  recent: Array<{
-    id: string;
-    findingNo: string;
-    title: string;
-    status: string;
-    severity: string;
-    createdAt: string;
-    tank: { id: string; tankNo: string };
-    tankProcess: { id: string; name: string };
-  }>;
-}
-
 export interface DailyActivityItem {
   id: string;
-  title: string;
-  activityType: "MONITORING" | "INSPECTION" | string;
+  description: string;
   reportDate: string;
   createdAt: string;
   attachmentCount: number;
@@ -129,11 +108,6 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
 export async function getTankProgress(): Promise<TankProgressRow[]> {
   const res = await api.get<ResponseSuccess<TankProgressRow[]>>("/dashboard/tank-progress");
-  return res.data.data!;
-}
-
-export async function getDashboardFindings(): Promise<FindingSummaryData> {
-  const res = await api.get<ResponseSuccess<FindingSummaryData>>("/dashboard/findings");
   return res.data.data!;
 }
 

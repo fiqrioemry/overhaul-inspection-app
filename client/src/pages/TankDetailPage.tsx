@@ -9,6 +9,7 @@ import ErrorState from "@/components/common/ErrorState";
 import StatusBadge from "@/components/common/StatusBadge";
 import PermissionGate from "@/components/common/PermissionGate";
 import TankProcessList from "@/features/tanks/components/TankProcessList";
+import LastProgressSection from "@/features/daily-reports/components/LastProgressSection";
 import { useTank } from "@/features/tanks/tanks.query";
 import type { ShellCourse } from "@/features/tanks/tanks.api";
 import { PERMISSIONS } from "@/constants/permission.constant";
@@ -120,6 +121,11 @@ export default function TankDetailPage() {
           </div>
         )}
       </section>
+
+      {/* Last Progress — the tank's latest daily reports, editable in place */}
+      <PermissionGate permission={PERMISSIONS.DAILY_REPORT_READ}>
+        <LastProgressSection tankId={tankId!} />
+      </PermissionGate>
 
       {/* Process workflow */}
       <section>

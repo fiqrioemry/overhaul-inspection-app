@@ -6,11 +6,10 @@ import type { PaginatedResponse } from "@/types/pagination.type";
 
 export interface AIGeneratePayload {
   tankId?: string;
-  activityType: DailyActivityType;
   processName?: string;
   location?: string;
   descriptionDraft?: string;
-  recommendationDraft?: string;
+  remarksDraft?: string;
   files: File[];
 }
 
@@ -27,17 +26,15 @@ export interface TankProcessOption {
 }
 
 export interface AIGenerateResult {
-  /** Short, general but informative activity title (plain text). */
-  title: string;
+  /** Short, general but informative activity description (plain text). */
   description: string;
-  recommendation: string | null;
+  /** HTML bullet list for the rich editor, or null when no remarks apply. */
+  remarks: string | null;
   captions: string[];
   relevanceWarning: boolean;
   confidence?: number;
   notes?: string[];
 }
-
-export type DailyActivityType = "MONITORING" | "INSPECTION";
 
 export interface DailyReportAttachment {
   id: string;
@@ -53,10 +50,10 @@ export interface DailyReportSummary {
   tankId: string | null;
   tankProcessId: string | null;
   reportDate: string;
-  activityType: DailyActivityType;
-  title: string;
-  description: string | null;
-  recommendation: string | null;
+  /** Short plain-text summary of the activity. */
+  description: string;
+  /** Long/rich (HTML) notes, optional. */
+  remarks: string | null;
   inspectorId: string | null;
   pertaminaPicId: string | null;
   aiSuggestedDescription: string | null;
@@ -87,7 +84,6 @@ export interface ListDailyReportsParams {
   startDate?: string;
   endDate?: string;
   search?: string;
-  activityType?: DailyActivityType;
   orderBy?: "reportDate";
   sortBy?: "asc" | "desc";
   page?: number;
@@ -98,10 +94,8 @@ export interface CreateDailyReportPayload {
   tankId?: string;
   tankProcessId?: string;
   reportDate: string;
-  activityType: DailyActivityType;
-  title: string;
   description: string;
-  recommendation?: string;
+  remarks?: string;
   inspectorId?: string;
   pertaminaPicId?: string;
   files: File[];
@@ -113,10 +107,9 @@ export interface UpdateDailyReportPayload {
   tankId?: string | null;
   tankProcessId?: string | null;
   reportDate?: string;
-  activityType?: DailyActivityType;
-  title?: string;
   description?: string;
-  recommendation?: string | null;
+  /** undefined = keep, null/"" = clear */
+  remarks?: string | null;
   inspectorId?: string;
   pertaminaPicId?: string;
   newFiles?: File[];
@@ -140,10 +133,8 @@ export async function createDailyReport(payload: CreateDailyReportPayload): Prom
   if (payload.tankId) formData.append("tankId", payload.tankId);
   if (payload.tankProcessId) formData.append("tankProcessId", payload.tankProcessId);
   formData.append("reportDate", payload.reportDate);
-  formData.append("activityType", payload.activityType);
-  formData.append("title", payload.title);
   formData.append("description", payload.description);
-  if (payload.recommendation) formData.append("recommendation", payload.recommendation);
+  if (payload.remarks) formData.append("remarks", payload.remarks);
   if (payload.inspectorId) formData.append("inspectorId", payload.inspectorId);
   if (payload.pertaminaPicId) formData.append("pertaminaPicId", payload.pertaminaPicId);
   payload.files.forEach((file) => formData.append("attachments", file));
@@ -159,10 +150,8 @@ export async function updateDailyReport(id: string, payload: UpdateDailyReportPa
   if (payload.tankId !== undefined) formData.append("tankId", payload.tankId ?? "");
   if (payload.tankProcessId !== undefined) formData.append("tankProcessId", payload.tankProcessId ?? "");
   if (payload.reportDate) formData.append("reportDate", payload.reportDate);
-  if (payload.activityType) formData.append("activityType", payload.activityType);
-  if (payload.title !== undefined) formData.append("title", payload.title);
   if (payload.description !== undefined) formData.append("description", payload.description);
-  if (payload.recommendation !== undefined) formData.append("recommendation", payload.recommendation ?? "");
+  if (payload.remarks !== undefined) formData.append("remarks", payload.remarks ?? "");
   if (payload.inspectorId) formData.append("inspectorId", payload.inspectorId);
   if (payload.pertaminaPicId) formData.append("pertaminaPicId", payload.pertaminaPicId);
   (payload.newFiles ?? []).forEach((file) => formData.append("attachments", file));
@@ -192,11 +181,10 @@ export async function downloadDailyReportAttachments(id: string): Promise<{ blob
 export async function generateAIDailyReport(payload: AIGeneratePayload): Promise<AIGenerateResult> {
   const formData = new FormData();
   if (payload.tankId) formData.append("tankId", payload.tankId);
-  formData.append("activityType", payload.activityType);
   if (payload.processName) formData.append("processName", payload.processName);
   if (payload.location) formData.append("location", payload.location);
   if (payload.descriptionDraft) formData.append("descriptionDraft", payload.descriptionDraft);
-  if (payload.recommendationDraft) formData.append("recommendationDraft", payload.recommendationDraft);
+  if (payload.remarksDraft) formData.append("remarksDraft", payload.remarksDraft);
   payload.files.forEach((file) => formData.append("attachments", file));
   const res = await api.post<ResponseSuccess<AIGenerateResult>>("/daily-reports/ai/generate", formData);
   return res.data.data!;

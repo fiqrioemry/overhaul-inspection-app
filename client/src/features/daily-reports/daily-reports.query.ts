@@ -72,6 +72,38 @@ export function useUpdateDailyReport() {
   });
 }
 
+/**
+ * Silent single-field update for spreadsheet-style inline editing: saves without a success toast
+ * (every auto-save would otherwise toast), and reports failures so the cell can show them.
+ */
+export function useInlineUpdateDailyReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateDailyReportPayload }) => updateDailyReport(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: DAILY_REPORT_KEYS.all });
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message || "Failed to save daily report");
+    },
+  });
+}
+
+/** Appends photos to an existing report (PATCH multipart `attachments`). */
+export function useAddDailyReportPhotos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, files }: { id: string; files: File[] }) => updateDailyReport(id, { newFiles: files }),
+    onSuccess: (_, { files }) => {
+      qc.invalidateQueries({ queryKey: DAILY_REPORT_KEYS.all });
+      toast.success(files.length === 1 ? "Photo added" : `${files.length} photos added`);
+    },
+    onError: (err: { message: string }) => {
+      toast.error(err.message || "Failed to add photos");
+    },
+  });
+}
+
 export function useDeleteDailyReport() {
   const qc = useQueryClient();
   return useMutation({

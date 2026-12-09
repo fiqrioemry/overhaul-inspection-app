@@ -245,7 +245,7 @@
  * foreground instead, and force nested nodes too, since stored HTML can carry its own
  * elements that would otherwise keep the inherited colour.
  *
- * Deliberately scoped to .report-rich-text (description + recommendation only) — this must
+ * Deliberately scoped to .report-rich-text (remarks only) — this must
  * not become a global typography override. Light mode is untouched: it already inherits
  * rgb(51, 51, 51), the same value applied here.
  */

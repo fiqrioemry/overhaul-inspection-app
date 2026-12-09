@@ -3,7 +3,6 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Database,
-  AlertTriangle,
   FileText,
   ClipboardCheck,
   Bell,
@@ -38,7 +37,6 @@ interface NavGroup {
 const mainNav: NavItem[] = [
   { label: "Dashboard", to: ROUTES.DASHBOARD, icon: LayoutDashboard, permission: PERMISSIONS.DASHBOARD_READ },
   { label: "Tanks", to: ROUTES.TANKS, icon: Database, permission: PERMISSIONS.TANK_READ },
-  { label: "Findings", to: ROUTES.FINDINGS, icon: AlertTriangle, permission: PERMISSIONS.FINDING_READ },
   { label: "Daily Reports", to: ROUTES.DAILY_REPORTS, icon: FileText, permission: PERMISSIONS.DAILY_REPORT_READ },
   { label: "Inspection Requests", to: ROUTES.INSPECTION_REQUESTS, icon: ClipboardCheck, permission: PERMISSIONS.INSPECTION_REQUEST_READ },
   { label: "Notifications", to: ROUTES.NOTIFICATIONS, icon: Bell, permission: PERMISSIONS.NOTIFICATION_READ },

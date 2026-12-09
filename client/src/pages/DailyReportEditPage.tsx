@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, X, GripVertical, ImageIcon, Plus, Loader2 } from "lucide-react";
 import RichTextEditor, { type RichTextEditorHandle } from "@/components/fields/RichTextEditor";
-import { ACTIVITY_OPTIONS } from "@/features/daily-reports/daily-report.constants";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -25,8 +24,7 @@ import { cn } from "@/lib/utils";
 
 const schema = z.object({
   reportDate: z.string().min(1, "Report date required"),
-  activityType: z.enum(["MONITORING", "INSPECTION"]),
-  title: z.string().trim().min(1, "Judul kegiatan wajib diisi").max(300),
+  description: z.string().trim().min(1, "Deskripsi kegiatan wajib diisi").max(300),
   tankId: z.string().optional(),
   tankProcessId: z.string().optional(),
 });
@@ -183,15 +181,13 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const descRef = useRef<RichTextEditorHandle>(null);
-  const recRef = useRef<RichTextEditorHandle>(null);
+  const remarksRef = useRef<RichTextEditorHandle>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       reportDate: format(new Date(report.reportDate), "yyyy-MM-dd"),
-      activityType: report.activityType,
-      title: report.title ?? "",
+      description: report.description ?? "",
       tankId: report.tankId ?? NO_TANK_VALUE,
       tankProcessId: report.tankProcessId ?? NO_PROCESS_VALUE,
     },
@@ -294,14 +290,7 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
   );
 
   function submitDailyReport(values: FormValues) {
-    const description = descRef.current?.getHTML() ?? "";
-
-    if (descRef.current?.isEmpty()) {
-      descRef.current?.focus();
-      return;
-    }
-
-    const recommendation = recRef.current?.isEmpty() ? null : recRef.current?.getHTML();
+    const remarks = remarksRef.current?.isEmpty() ? null : remarksRef.current?.getHTML();
 
     const sortOrders = attachments.map((a, idx) => ({
       attachmentId: a.id,
@@ -322,10 +311,8 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
           tankId: effectiveTankId ?? null,
           tankProcessId: effectiveProcessId ?? null,
           reportDate: values.reportDate,
-          activityType: values.activityType,
-          title: values.title.trim(),
-          description,
-          recommendation,
+          description: values.description.trim(),
+          remarks,
           removedAttachmentIds: removedIds,
           captions,
           sortOrders,
@@ -367,17 +354,14 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
         <div className="rounded-lg border p-5 space-y-4">
           <h2 className="text-sm font-medium">Report Details</h2>
 
-          <div className="grid grid-cols-2 gap-4">
-            <DateField control={form.control} name="reportDate" label="Report Date" />
-            <SelectField control={form.control} name="activityType" label="Activity Type" options={ACTIVITY_OPTIONS} />
-          </div>
+          <DateField control={form.control} name="reportDate" label="Report Date" />
 
           <div className="space-y-1.5">
-            <Label htmlFor="title" className="text-sm font-medium">
-              Judul Kegiatan / Activity Title <span className="text-destructive">*</span>
+            <Label htmlFor="description" className="text-sm font-medium">
+              Deskripsi Kegiatan / Description <span className="text-destructive">*</span>
             </Label>
-            <Input id="title" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("title")} />
-            {form.formState.errors.title && <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>}
+            <Input id="description" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("description")} />
+            {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
           </div>
 
           <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
@@ -398,22 +382,13 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
           </div>
         </div>
 
-        {/* Description rich editor */}
+        {/* Remarks rich editor */}
         <div className="space-y-1.5">
           <Label className="text-sm font-medium">
-            Uraian Kegiatan / Activity Description <span className="text-destructive">*</span>
+            Catatan / Remarks <span className="text-muted-foreground font-normal">(opsional)</span>
           </Label>
 
-          <RichTextEditor ref={descRef} initialContent={report.description ?? ""} placeholder="Uraian kegiatan inspeksi harian..." />
-        </div>
-
-        {/* Recommendation rich editor */}
-        <div className="space-y-1.5">
-          <Label className="text-sm font-medium">
-            Rekomendasi / Recommendation <span className="text-muted-foreground font-normal">(opsional)</span>
-          </Label>
-
-          <RichTextEditor ref={recRef} initialContent={report.recommendation ?? ""} placeholder="Rekomendasi tindak lanjut (opsional)..." />
+          <RichTextEditor ref={remarksRef} initialContent={report.remarks ?? ""} placeholder="Catatan tambahan (opsional)..." />
         </div>
 
         {/* Photos drag to reorder */}

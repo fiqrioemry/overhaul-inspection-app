@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import { useDailyReport } from "@/features/daily-reports/daily-reports.query";
-import { ACTIVITY_LABEL } from "@/features/daily-reports/daily-report.constants";
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
 
@@ -35,7 +34,6 @@ export default function DailyReportDetailPage() {
   if (isError || !report) return <ErrorState message="Failed to load daily report." onRetry={() => refetch()} />;
 
   const reportDateFormatted = format(new Date(report.reportDate), "dd MMMM yyyy");
-  const activityLabel = ACTIVITY_LABEL[report.activityType] ?? report.activityType.replace(/_/g, " ");
   const locationLabel = report.tank?.location ? (LOCATION_LABEL[report.tank.location] ?? report.tank.location) : null;
 
   const inspectionCompany = report.inspectionCompany ?? null;
@@ -147,33 +145,20 @@ export default function DailyReportDetailPage() {
           <div>
             <table className="w-full border-collapse" style={{ fontSize: "12px" }}>
               <tbody>
-                <MetaRow label="Judul / Title" value={report.title || "—"} />
+                <MetaRow label="Kegiatan / Activity" value={report.description || "—"} />
                 <MetaRow label="Tanggal / Date" value={reportDateFormatted} />
                 {report.tank && <MetaRow label="Tangki / Tank" value={report.tank?.tankNo ?? "—"} />}
                 {locationLabel && <MetaRow label="Lokasi / Location" value={locationLabel} />}
                 {report.tankProcess && <MetaRow label="Proses / Process" value={report.tankProcess?.name ?? "—"} />}
-                <MetaRow label="Jenis Kegiatan / Activity Type" value={activityLabel} />
               </tbody>
             </table>
           </div>
 
-          {/* Description */}
-          <div className="space-y-3">
-            <SectionTitle>Uraian Kegiatan / Activity Description</SectionTitle>
-            {report.description ? (
-              <div className="rich-text report-rich-text leading-relaxed pt-2 max-w-none" style={{ fontSize: "12px" }} dangerouslySetInnerHTML={{ __html: report.description }} />
-            ) : (
-              <div className="pt-2" style={{ fontSize: "12px" }}>
-                <span className="text-gray-400 italic">Tidak ada deskripsi.</span>
-              </div>
-            )}
-          </div>
-
-          {/* Recommendation */}
-          {report.recommendation && (
+          {/* Remarks */}
+          {report.remarks && (
             <div className="space-y-3 flex-1">
-              <SectionTitle>Rekomendasi / Recommendation</SectionTitle>
-              <div className="rich-text report-rich-text leading-relaxed pt-2 max-w-none" style={{ fontSize: "12px" }} dangerouslySetInnerHTML={{ __html: report.recommendation }} />
+              <SectionTitle>Catatan / Remarks</SectionTitle>
+              <div className="rich-text report-rich-text leading-relaxed pt-2 max-w-none" style={{ fontSize: "12px" }} dangerouslySetInnerHTML={{ __html: report.remarks }} />
             </div>
           )}
         </div>

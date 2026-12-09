@@ -14,15 +14,13 @@ import DateField from "@/components/fields/DateField";
 import { ImageDropzone } from "@/components/fields/ImageDropzone";
 import RichTextEditor, { type RichTextEditorHandle } from "@/components/fields/RichTextEditor";
 import { useCreateDailyReport, useGenerateAIDailyReport, useTankOptions, useTankProcessOptions } from "@/features/daily-reports/daily-reports.query";
-import { ACTIVITY_OPTIONS } from "@/features/daily-reports/daily-report.constants";
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
   reportDate: z.string().min(1, "Report date required"),
-  activityType: z.enum(["MONITORING", "INSPECTION"]),
-  title: z.string().trim().min(1, "Judul kegiatan wajib diisi").max(300),
+  description: z.string().trim().min(1, "Deskripsi kegiatan wajib diisi").max(300),
   tankId: z.string().optional(),
   tankProcessId: z.string().optional(),
 });
@@ -35,7 +33,7 @@ const MAX_ATTACHMENTS = 20;
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-const AI_STEPS = ["Menganalisis foto...", "Memahami konteks inspeksi...", "Menyusun uraian kegiatan...", "Menyusun rekomendasi..."];
+const AI_STEPS = ["Menganalisis foto...", "Memahami konteks inspeksi...", "Menyusun deskripsi kegiatan...", "Menyusun catatan..."];
 
 interface LocalFile {
   file: File;
@@ -62,26 +60,22 @@ export default function DailyReportCreatePage() {
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([]);
   const [localCaptions, setLocalCaptions] = useState<string[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [descriptionHtml, setDescriptionHtml] = useState("");
-  const [recommendationHtml, setRecommendationHtml] = useState("");
-  const [descError, setDescError] = useState(false);
+  const [remarksHtml, setRemarksHtml] = useState("");
 
   // AI state
   const [aiStep, setAiStep] = useState(0);
   const [aiWarning, setAiWarning] = useState(false);
   const [aiNotes, setAiNotes] = useState<string[]>([]);
-  const [pendingAi, setPendingAi] = useState<{ title: string; description: string; recommendation: string | null } | null>(null);
+  const [pendingAi, setPendingAi] = useState<{ description: string; remarks: string | null } | null>(null);
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const descRef = useRef<RichTextEditorHandle>(null);
-  const recRef = useRef<RichTextEditorHandle>(null);
+  const remarksRef = useRef<RichTextEditorHandle>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues: {
       reportDate: format(new Date(), "yyyy-MM-dd"),
-      activityType: "MONITORING",
-      title: "",
+      description: "",
       tankId: lockedProcessId ? "" : "",
       tankProcessId: "",
     },
@@ -164,16 +158,14 @@ export default function DailyReportCreatePage() {
     });
   }
 
-  function applyAi(result: { title: string; description: string; recommendation: string | null }, mode: "replace" | "append") {
+  function applyAi(result: { description: string; remarks: string | null }, mode: "replace" | "append") {
     if (mode === "replace") {
-      if (result.title) form.setValue("title", result.title, { shouldValidate: true });
-      descRef.current?.setContent(result.description);
-      if (result.recommendation) recRef.current?.setContent(result.recommendation);
+      if (result.description) form.setValue("description", result.description, { shouldValidate: true });
+      if (result.remarks) remarksRef.current?.setContent(result.remarks);
     } else {
-      // Append keeps any title the user already typed; only fills it when empty.
-      if (result.title && !form.getValues("title").trim()) form.setValue("title", result.title, { shouldValidate: true });
-      descRef.current?.appendContent(result.description);
-      if (result.recommendation) recRef.current?.appendContent(result.recommendation);
+      // Append keeps any description the user already typed; only fills it when empty.
+      if (result.description && !form.getValues("description").trim()) form.setValue("description", result.description, { shouldValidate: true });
+      if (result.remarks) remarksRef.current?.appendContent(result.remarks);
     }
     setPendingAi(null);
   }
@@ -192,10 +184,9 @@ export default function DailyReportCreatePage() {
     try {
       const result = await generateAI.mutateAsync({
         tankId: effectiveTankId,
-        activityType: form.getValues("activityType"),
         processName: effectiveProcessName || undefined,
-        descriptionDraft: descriptionHtml ? htmlToText(descriptionHtml) : undefined,
-        recommendationDraft: recommendationHtml ? htmlToText(recommendationHtml) : undefined,
+        descriptionDraft: form.getValues("description").trim() || undefined,
+        remarksDraft: remarksHtml ? htmlToText(remarksHtml) : undefined,
         files: localFiles.map((lf) => lf.file),
       });
       if (stepTimerRef.current) clearInterval(stepTimerRef.current);
@@ -205,12 +196,12 @@ export default function DailyReportCreatePage() {
       if (result.relevanceWarning) setAiWarning(true);
       if (result.notes?.length) setAiNotes(result.notes);
 
-      const editorsHaveContent = !(descRef.current?.isEmpty() ?? true) || !(recRef.current?.isEmpty() ?? true);
+      const editorsHaveContent = Boolean(form.getValues("description").trim()) || !(remarksRef.current?.isEmpty() ?? true);
       if (editorsHaveContent) {
         // Let the user decide whether to replace or append.
-        setPendingAi({ title: result.title, description: result.description, recommendation: result.recommendation });
+        setPendingAi({ description: result.description, remarks: result.remarks });
       } else {
-        applyAi({ title: result.title, description: result.description, recommendation: result.recommendation }, "replace");
+        applyAi({ description: result.description, remarks: result.remarks }, "replace");
       }
     } catch {
       if (stepTimerRef.current) clearInterval(stepTimerRef.current);
@@ -218,24 +209,15 @@ export default function DailyReportCreatePage() {
   }
 
   function onSubmit(values: FormValues) {
-    const description = descRef.current?.getHTML() ?? "";
-    if (descRef.current?.isEmpty()) {
-      setDescError(true);
-      descRef.current?.focus();
-      return;
-    }
-    setDescError(false);
-    const recommendation = recRef.current?.isEmpty() ? undefined : recRef.current?.getHTML();
+    const remarks = remarksRef.current?.isEmpty() ? undefined : remarksRef.current?.getHTML();
 
     createMutation.mutate(
       {
         tankId: effectiveTankId,
         tankProcessId: effectiveProcessId,
         reportDate: values.reportDate,
-        activityType: values.activityType,
-        title: values.title.trim(),
-        description,
-        recommendation,
+        description: values.description.trim(),
+        remarks,
         files: localFiles.map((lf) => lf.file),
         newFileCaptions: localCaptions,
       },
@@ -256,7 +238,7 @@ export default function DailyReportCreatePage() {
         </Button>
         <div>
           <h1 className="text-lg font-semibold">Create Daily Report</h1>
-          <p className="text-xs text-muted-foreground">Dokumentasikan kegiatan inspeksi harian — uraian, rekomendasi, dan foto.</p>
+          <p className="text-xs text-muted-foreground">Dokumentasikan kegiatan inspeksi harian — deskripsi, catatan, dan foto.</p>
         </div>
       </div>
 
@@ -267,18 +249,15 @@ export default function DailyReportCreatePage() {
             <h2 className="text-sm font-medium">Report Details</h2>
             {contextLabel && <span className="inline-flex items-center rounded-full bg-muted border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{contextLabel}</span>}
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <DateField control={form.control} name="reportDate" label="Report Date" />
-            <SelectField control={form.control} name="activityType" label="Activity Type" options={ACTIVITY_OPTIONS} />
-          </div>
+          <DateField control={form.control} name="reportDate" label="Report Date" />
 
           <div className="space-y-1.5">
-            <Label htmlFor="title" className="text-sm font-medium">
-              Judul Kegiatan / Activity Title <span className="text-destructive">*</span>
+            <Label htmlFor="description" className="text-sm font-medium">
+              Deskripsi Kegiatan / Description <span className="text-destructive">*</span>
             </Label>
-            <Input id="title" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("title")} />
+            <Input id="description" placeholder="cth. Inspeksi visual hasil lasan" maxLength={300} {...form.register("description")} />
             <p className="text-[11px] text-muted-foreground">Ringkasan umum namun informatif. Otomatis diisi AI bila tersedia.</p>
-            {form.formState.errors.title && <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>}
+            {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
           </div>
 
           {selectable && (
@@ -319,7 +298,7 @@ export default function DailyReportCreatePage() {
               disabled={!hasNewFiles || isGenerating}
               onClick={handleGenerateAI}
               className={cn("h-8 gap-1.5 text-xs", hasNewFiles && !isGenerating && "border-violet-300 text-violet-700 hover:bg-violet-50")}
-              title={!hasNewFiles ? "Upload minimal 1 foto untuk menggunakan fitur AI" : "Generate uraian, rekomendasi, dan caption dari foto"}
+              title={!hasNewFiles ? "Upload minimal 1 foto untuk menggunakan fitur AI" : "Generate deskripsi, catatan, dan caption dari foto"}
             >
               {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
               {isGenerating ? "Generating..." : "Generate dengan AI"}
@@ -414,27 +393,18 @@ export default function DailyReportCreatePage() {
           )}
         </div>
 
-        {/* Description (rich editor) */}
+        {/* Remarks (rich editor) */}
         <div className="space-y-1.5">
           <Label className="text-sm font-medium">
-            Uraian Kegiatan / Activity Description <span className="text-destructive">*</span>
+            Catatan / Remarks <span className="text-muted-foreground font-normal">(opsional)</span>
           </Label>
-          <RichTextEditor ref={descRef} placeholder="Uraian kegiatan inspeksi harian..." onChange={setDescriptionHtml} />
-          {descError && <p className="text-xs text-destructive">Uraian kegiatan wajib diisi.</p>}
-        </div>
-
-        {/* Recommendation (rich editor) */}
-        <div className="space-y-1.5">
-          <Label className="text-sm font-medium">
-            Rekomendasi / Recommendation <span className="text-muted-foreground font-normal">(opsional)</span>
-          </Label>
-          <RichTextEditor ref={recRef} placeholder="Rekomendasi tindak lanjut (opsional)..." onChange={setRecommendationHtml} />
+          <RichTextEditor ref={remarksRef} placeholder="Catatan tambahan (opsional)..." onChange={setRemarksHtml} />
         </div>
 
         {/* AI generated indicator */}
         {generateAI.isSuccess && !isGenerating && !pendingAi && !aiWarning && (
           <div className="flex items-center gap-2 rounded-md border border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-700">
-            <CheckCircle2 className="size-3.5 shrink-0" /> Judul, uraian, rekomendasi, dan caption berhasil dibuat AI. Silakan periksa dan edit sesuai kebutuhan.
+            <CheckCircle2 className="size-3.5 shrink-0" /> Deskripsi, catatan, dan caption berhasil dibuat AI. Silakan periksa dan edit sesuai kebutuhan.
           </div>
         )}
 

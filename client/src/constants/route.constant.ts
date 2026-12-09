@@ -13,9 +13,7 @@ export const ROUTES = {
   TANK_CREATE: "/tanks/create",
   TANK_DETAIL: "/tanks/:tankId",
   TANK_EDIT: "/tanks/:tankId/edit",
-  PROCESS_DETAIL: "/tanks/:tankId/processes/:processId",
 
-  FINDINGS: "/findings",
   DAILY_REPORTS: "/daily-reports",
   DAILY_REPORT_CREATE: "/daily-reports/create",
   DAILY_REPORT_LIST_PRINT: "/daily-reports/print",
