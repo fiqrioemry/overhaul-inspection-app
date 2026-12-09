@@ -396,7 +396,17 @@ export class DailyReportService {
   static async deleteReport(id: string) {
     const report = await DailyReportRepository.findById(id);
     if (!report) throw new HTTPException(404, { message: "Daily report not found", cause: "REPORT_NOT_FOUND" });
-    await DailyReportRepository.softDelete(id);
+
+    // One transaction: the report, its photos and the files' "in use" flag change together. The
+    // files are only flagged unused here; the file-cleanup worker removes them from storage later,
+    // so nothing is lost if the delete is rolled back.
+    await pgsql.$transaction(async (tx) => {
+      await DailyReportRepository.softDelete(id, tx);
+      const fileStorageIds = await DailyReportAttachmentRepository.softDeleteAllForReport(tx, id);
+      if (fileStorageIds.length > 0) {
+        await tx.fileStorage.updateMany({ where: { id: { in: fileStorageIds } }, data: { isUsed: false } });
+      }
+    });
   }
 
   static async listTankOptions() {

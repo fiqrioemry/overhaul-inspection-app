@@ -56,6 +56,23 @@ export class DailyReportAttachmentRepository {
     });
   }
 
+  /**
+   * Soft-deletes every live attachment of a report (used when the report itself is deleted)
+   * and returns the storage ids they pointed at, so the caller can release those files.
+   */
+  static async softDeleteAllForReport(tx: Prisma.TransactionClient, dailyReportId: string): Promise<string[]> {
+    const live = await tx.dailyReportAttachment.findMany({
+      where: { dailyReportId, deletedAt: null },
+      select: { id: true, fileStorageId: true },
+    });
+    if (live.length === 0) return [];
+    await tx.dailyReportAttachment.updateMany({
+      where: { id: { in: live.map((a) => a.id) } },
+      data: { deletedAt: new Date() },
+    });
+    return live.map((a) => a.fileStorageId);
+  }
+
   static async updateCaptions(
     tx: Prisma.TransactionClient,
     updates: Array<{ attachmentId: string; caption: string }>,

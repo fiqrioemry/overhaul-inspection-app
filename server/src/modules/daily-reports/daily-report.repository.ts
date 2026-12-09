@@ -155,8 +155,8 @@ export class DailyReportRepository {
     return pgsql.dailyReport.update({ where: { id }, data });
   }
 
-  static async softDelete(id: string) {
-    return pgsql.dailyReport.update({ where: { id }, data: { deletedAt: new Date() } });
+  static async softDelete(id: string, tx?: Prisma.TransactionClient) {
+    return (tx ?? pgsql).dailyReport.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
   static async findTankOptions() {
