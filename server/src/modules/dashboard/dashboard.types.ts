@@ -27,7 +27,6 @@ export interface DashboardSummary {
     byLocation: TanksByLocation;
   };
   processes: { total: number; completed: number };
-  findings: { open: number; critical: number };
   inspectionRequests: { pending: number };
 }
 
@@ -62,42 +61,15 @@ export interface TankProgressItem {
   contractorName: string | null;
   createdAt: Date;
   processes: TankProgressProcess[];
-  _count: { findings: number };
   progress: number;
   /** True when the tank has at least one process and every one of them is COMPLETED. */
   allProcessesCompleted: boolean;
   displayProcess: TankProgressDisplayProcess | null;
 }
 
-export interface FindingStatusCount {
-  status: string;
-  count: number;
-}
-
-export interface FindingSeverityCount {
-  severity: string;
-  count: number;
-}
-
-export interface FindingSummary {
-  byStatus: FindingStatusCount[];
-  bySeverity: FindingSeverityCount[];
-  recent: {
-    id: string;
-    findingNo: string;
-    title: string;
-    status: string;
-    severity: string;
-    createdAt: Date;
-    tank: { id: string; tankNo: string };
-    tankProcess: { id: string; name: string } | null;
-  }[];
-}
-
 export interface DailyActivityItem {
   id: string;
-  title: string;
-  activityType: string;
+  description: string;
   reportDate: Date;
   createdAt: Date;
   attachmentCount: number;

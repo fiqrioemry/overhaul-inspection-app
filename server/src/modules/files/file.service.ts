@@ -10,7 +10,7 @@ import { FileRepository } from "@/modules/files/file.repository";
 import { processFile, processImage, processInspectionAttachment, processLogo, type AspectRatio, type CropRect } from "@/utils/file-processing";
 import type { ImageProcessMode } from "@/modules/files/file.types";
 
-const INSPECTION_ATTACHMENT_MODULES = new Set(["DAILY_REPORT", "FINDING", "TEST_RECORD", "INSPECTION_REQUEST", "TANK"]);
+const INSPECTION_ATTACHMENT_MODULES = new Set(["DAILY_REPORT", "TEST_RECORD", "INSPECTION_REQUEST", "TANK"]);
 // Logos keep their original aspect ratio (no square crop).
 const LOGO_MODULES = new Set(["COMPANY_LOGO"]);
 

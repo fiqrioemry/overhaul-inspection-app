@@ -31,10 +31,8 @@ export class DailyReportController {
       tankId: body["tankId"] || undefined,
       tankProcessId: body["tankProcessId"] || undefined,
       reportDate: body["reportDate"],
-      activityType: body["activityType"],
-      title: body["title"],
       description: body["description"],
-      recommendation: body["recommendation"] || undefined,
+      remarks: body["remarks"] || undefined,
       inspectorId: body["inspectorId"] || undefined,
       pertaminaPicId: body["pertaminaPicId"] || undefined,
       newFileCaptions: parseJsonField<string[]>(body["newFileCaptions"], []),
@@ -84,10 +82,9 @@ export class DailyReportController {
       tankId: body["tankId"] !== undefined ? (body["tankId"] || null) : undefined,
       tankProcessId: body["tankProcessId"] !== undefined ? (body["tankProcessId"] || null) : undefined,
       reportDate: body["reportDate"] || undefined,
-      activityType: body["activityType"] || undefined,
-      title: body["title"] || undefined,
       description: body["description"] || undefined,
-      recommendation: body["recommendation"] !== undefined ? (body["recommendation"] || null) : undefined,
+      // undefined = keep current remarks, "" = clear (null)
+      remarks: body["remarks"] !== undefined ? (body["remarks"] || null) : undefined,
       inspectorId: body["inspectorId"] || undefined,
       pertaminaPicId: body["pertaminaPicId"] || undefined,
       removedAttachmentIds: parseJsonField<string[]>(body["removedAttachmentIds"], []),
@@ -110,22 +107,20 @@ export class DailyReportController {
     const body = await c.req.parseBody({ all: true });
     const files = extractFiles(body as Record<string, unknown>);
     const tankId = body["tankId"] ? String(body["tankId"]) : undefined;
-    const activityType = String(body["activityType"] ?? "MONITORING");
     const processName = body["processName"] ? String(body["processName"]) : undefined;
     const location = body["location"] ? String(body["location"]) : undefined;
     const descriptionDraft = body["descriptionDraft"] ? String(body["descriptionDraft"]) : undefined;
-    const recommendationDraft = body["recommendationDraft"] ? String(body["recommendationDraft"]) : undefined;
+    const remarksDraft = body["remarksDraft"] ? String(body["remarksDraft"]) : undefined;
 
     if (files.length === 0) throw new HTTPException(400, { message: "At least one photo file is required" });
 
     const result = await DailyReportAIService.generate({
       files,
-      activityType,
       tankId,
       processName,
       location,
       descriptionDraft,
-      recommendationDraft,
+      remarksDraft,
     });
     return responseOK(c, "AI content generated successfully", result);
   }

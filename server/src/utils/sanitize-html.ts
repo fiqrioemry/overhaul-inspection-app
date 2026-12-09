@@ -1,6 +1,6 @@
 /**
  * Lightweight HTML sanitizer for rich-text fields produced by the TipTap editor
- * (description, recommendation). The editor only emits a small, known set of
+ * (remarks). The editor only emits a small, known set of
  * formatting tags, so a conservative strip of dangerous constructs is enough —
  * we are not trying to be a general-purpose sanitizer.
  *

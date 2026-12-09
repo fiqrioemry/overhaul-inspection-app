@@ -143,19 +143,6 @@ describe("TankProcessService.completeDirect", () => {
     expect(updated.finishDate!.getTime()).not.toBe(existingStart.getTime());
   });
 
-  test("succeeds while a blocking finding is still open, which stays open (cases 5, 6)", async () => {
-    const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
-    const finding = await pgsql.finding.create({
-      data: { tankId: process.tankId, tankProcessId: process.id, findingNo: `TEST-FND-${crypto.randomUUID()}`, title: "Open blocking finding", isBlocking: true },
-    });
-
-    const updated = await TankProcessService.completeDirect(process.id);
-    expect(updated.status).toBe(ProcessStatusEnum.COMPLETED);
-
-    const refreshed = await pgsql.finding.findUniqueOrThrow({ where: { id: finding.id } });
-    expect(refreshed.status).toBe("OPEN");
-  });
-
   test("retrying an already-COMPLETED process is idempotent and does not overwrite completedAt (case 11)", async () => {
     const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
 
@@ -183,17 +170,6 @@ describe("TankProcessService.updateStatus — guarded completion", () => {
 
     expect(updated.status).toBe(ProcessStatusEnum.COMPLETED);
     expect(updated.finishDate).not.toBeNull();
-  });
-
-  test("an open blocking finding blocks completion with 422", async () => {
-    const process = await createTankWithProcess(ProcessStatusEnum.IN_PROGRESS, new Date());
-    await pgsql.finding.create({
-      data: { tankId: process.tankId, tankProcessId: process.id, findingNo: `TEST-FND-${crypto.randomUUID()}`, title: "Blocking", isBlocking: true },
-    });
-
-    await expect(TankProcessService.updateStatus(process.id, { status: ProcessStatusEnum.COMPLETED })).rejects.toMatchObject({ status: 422 });
-
-    expect((await pgsql.tankProcess.findUniqueOrThrow({ where: { id: process.id } })).status).toBe(ProcessStatusEnum.IN_PROGRESS);
   });
 });
 

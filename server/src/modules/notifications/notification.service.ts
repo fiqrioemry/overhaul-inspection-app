@@ -64,7 +64,7 @@ export class NotificationService {
 
   /**
    * Creates an in-app notification and optionally an email notification based on user settings.
-   * Designed to be called from any feature module (tanks, findings, inspection requests, etc.)
+   * Designed to be called from any feature module (tanks, inspection requests, etc.)
    */
   static async createNotificationForUser(data: CreateNotificationRequest) {
     const setting = await NotificationRepository.getNotificationSettingByTypeAndChannel(

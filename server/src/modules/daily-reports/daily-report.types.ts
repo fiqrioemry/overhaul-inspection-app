@@ -21,10 +21,8 @@ export interface DailyReportListItem {
   tankId: string | null;
   tankProcessId: string | null;
   reportDate: Date;
-  activityType: string;
-  title: string;
-  description: string | null;
-  recommendation: string | null;
+  description: string;
+  remarks: string | null;
   inspectorId: string | null;
   pertaminaPicId: string | null;
   aiSuggestedDescription: string | null;

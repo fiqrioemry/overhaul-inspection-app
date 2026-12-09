@@ -14,7 +14,7 @@ import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { Hono, Context } from "hono";
 import { unzipSync } from "fflate";
 import { pgsql } from "@/lib/database";
-import { DailyActivityTypeEnum, RoleEnum } from "generated/prisma";
+import { RoleEnum } from "generated/prisma";
 import { DailyReportService } from "@/modules/daily-reports/daily-report.service";
 import { DailyReportRepository } from "@/modules/daily-reports/daily-report.repository";
 import { DailyReportController } from "@/modules/daily-reports/daily-report.controller";
@@ -85,14 +85,13 @@ let reportSoftDeletedId: string;
 /** Belongs to another report; must never appear in the first report's archive. */
 let foreignAttachmentKey: string;
 
-async function createReport(title: string, reportDate = "2026-08-13", deleted = false) {
+async function createReport(description: string, reportDate = "2026-08-13", deleted = false) {
   const report = await pgsql.dailyReport.create({
     data: {
       tankId,
       reportDate: new Date(reportDate),
-      activityType: DailyActivityTypeEnum.MONITORING,
-      title,
-      description: "<p>test</p>",
+      description,
+      remarks: "<p>test</p>",
       deletedAt: deleted ? new Date() : null,
     },
   });

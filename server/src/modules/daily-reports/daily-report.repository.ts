@@ -1,5 +1,5 @@
 import { pgsql } from "@/lib/database";
-import { Prisma, DailyActivityTypeEnum } from "generated/prisma";
+import { Prisma } from "generated/prisma";
 
 const attachmentSelect = {
   id: true,
@@ -66,19 +66,17 @@ export class DailyReportRepository {
     startDate?: string;
     endDate?: string;
     search?: string;
-    activityType?: DailyActivityTypeEnum;
     orderBy?: "reportDate";
     sortBy?: "asc" | "desc";
     page: number;
     limit: number;
   }) {
-    const { tankId, tankProcessId, reportDate, startDate, endDate, search, activityType, orderBy = "reportDate", sortBy = "desc", page, limit } = query;
+    const { tankId, tankProcessId, reportDate, startDate, endDate, search, orderBy = "reportDate", sortBy = "desc", page, limit } = query;
     const skip = (page - 1) * limit;
     const where: Prisma.DailyReportWhereInput = {
       deletedAt: null,
       ...(tankId && { tankId }),
       ...(tankProcessId && { tankProcessId }),
-      ...(activityType && { activityType }),
       ...(reportDate && { reportDate: new Date(reportDate) }),
       ...((startDate || endDate) && {
         reportDate: {
@@ -88,8 +86,8 @@ export class DailyReportRepository {
       }),
       ...(search && {
         OR: [
-          { title: { contains: search, mode: "insensitive" } },
           { description: { contains: search, mode: "insensitive" } },
+          { remarks: { contains: search, mode: "insensitive" } },
           { tank: { tankNo: { contains: search, mode: "insensitive" } } },
         ],
       }),

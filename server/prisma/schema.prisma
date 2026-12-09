@@ -37,8 +37,6 @@ enum NotificationType {
   INSPECTION_REVIEWED
   TANK_CREATED
   PROCESS_STATUS_UPDATED
-  FINDING_CREATED
-  FINDING_STATUS_UPDATED
   DAILY_REPORT_CREATED
   TEST_RESULT_UPDATED
   RADIOGRAPHY_RESULT_UPDATED
@@ -122,19 +120,6 @@ enum ProcessStatusEnum {
   COMPLETED
 }
 
-enum FindingStatusEnum {
-  OPEN
-  IN_REPAIR
-  CLOSE
-}
-
-enum SeverityEnum {
-  LOW
-  MINOR
-  MAJOR
-  CRITICAL
-}
-
 enum InspectionRequestStatusEnum {
   NOT_STARTED
   IN_PROCESS
@@ -188,11 +173,6 @@ enum TestResultStatusEnum {
   NOT_STARTED
   REPAIR
   PASSED
-}
-
-enum DailyActivityTypeEnum {
-  MONITORING
-  INSPECTION
 }
 
 enum TankLocationEnum {
@@ -260,8 +240,6 @@ model User {
   receivedRequests   InspectionRequest[] @relation("InspectionRequestReceivedBy")
   preparedRequests   InspectionRequest[] @relation("InspectionRequestPreparedBy")
   approvedRequests   InspectionRequest[] @relation("InspectionRequestApprovedBy")
-  createdFindings    Finding[]           @relation("FindingCreatedBy")
-  closedFindings     Finding[]           @relation("FindingClosedBy")
   createdTestRecords TestRecord[]        @relation("TestRecordCreatedBy")
   dailyReports       DailyReport[]       @relation("DailyReportInspector")
   avatarFile         FileStorage?        @relation("UserAvatar", fields: [avatarFileStorageId], references: [id], onDelete: SetNull)
@@ -469,7 +447,6 @@ model AcceptanceCriteria {
 
   criteriaRefs    CriteriaReference[]
   processCriteria ProcessCriteriaTemplate[]
-  findings        Finding[]
 
   @@index([code])
   @@index([acceptanceType])
@@ -588,7 +565,6 @@ model Tank {
 
   shellCourses       TankShellCourse[]
   processes          TankProcess[]
-  findings           Finding[]
   dailyReports       DailyReport[]
   attachments        TankAttachment[]
   inspectionRequests InspectionRequest[]
@@ -650,10 +626,8 @@ model TankProcess {
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  tank            Tank            @relation(fields: [tankId], references: [id], onDelete: Cascade)
-  processTemplate ProcessTemplate @relation(fields: [processTemplateId], references: [id], onDelete: Restrict)
-
-  findings           Finding[]
+  tank               Tank                @relation(fields: [tankId], references: [id], onDelete: Cascade)
+  processTemplate    ProcessTemplate     @relation(fields: [processTemplateId], references: [id], onDelete: Restrict)
   inspectionRequests InspectionRequest[]
   testRecords        TestRecord[]
   dailyReports       DailyReport[]
@@ -662,39 +636,6 @@ model TankProcess {
   @@index([tankId])
   @@index([status])
   @@map("tank_processes")
-}
-
-model Finding {
-  id            String  @id @default(cuid())
-  tankId        String  @map("tank_id")
-  tankProcessId String? @map("tank_process_id")
-  criteriaId    String? @map("criteria_id")
-  findingNo     String  @unique @map("finding_no")
-  title         String
-  description   String?
-
-  locationDetail String?           @map("location_detail")
-  status         FindingStatusEnum @default(OPEN)
-  severity       SeverityEnum      @default(MAJOR)
-  isBlocking     Boolean           @default(true) @map("is_blocking")
-  createdBy      String?           @map("created_by")
-  closedBy       String?           @map("closed_by")
-  closedAt       DateTime?         @map("closed_at")
-  createdAt      DateTime          @default(now()) @map("created_at")
-  updatedAt      DateTime          @updatedAt @map("updated_at")
-  deletedAt      DateTime?         @map("deleted_at")
-
-  tank          Tank                @relation(fields: [tankId], references: [id], onDelete: Cascade)
-  tankProcess   TankProcess?        @relation(fields: [tankProcessId], references: [id], onDelete: SetNull)
-  criteria      AcceptanceCriteria? @relation(fields: [criteriaId], references: [id], onDelete: SetNull)
-  createdByUser User?               @relation("FindingCreatedBy", fields: [createdBy], references: [id])
-  closedByUser  User?               @relation("FindingClosedBy", fields: [closedBy], references: [id])
-
-  @@index([tankId])
-  @@index([tankProcessId])
-  @@index([status])
-  @@index([deletedAt])
-  @@map("findings")
 }
 
 // Master template for dynamic printable clearance/NDE forms per test type.
@@ -878,19 +819,17 @@ model TestRecordAttachment {
 }
 
 model DailyReport {
-  id             String                @id @default(cuid())
-  tankId         String?               @map("tank_id")
-  tankProcessId  String?               @map("tank_process_id")
-  reportDate     DateTime              @map("report_date") @db.Date
-  activityType   DailyActivityTypeEnum @map("activity_type")
-  title          String
+  id             String    @id @default(cuid())
+  tankId         String?   @map("tank_id")
+  tankProcessId  String?   @map("tank_process_id")
+  reportDate     DateTime  @map("report_date") @db.Date
   description    String
-  recommendation String?
-  inspectorId    String?               @map("inspector_id")
-  pertaminaPicId String?               @map("pertamina_pic_id")
-  createdAt      DateTime              @default(now()) @map("created_at")
-  updatedAt      DateTime              @updatedAt @map("updated_at")
-  deletedAt      DateTime?             @map("deleted_at")
+  remarks        String?
+  inspectorId    String?   @map("inspector_id")
+  pertaminaPicId String?   @map("pertamina_pic_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
 
   aiSuggestedDescription String?   @map("ai_suggested_description")
   aiAnalyzedAt           DateTime? @map("ai_analyzed_at")

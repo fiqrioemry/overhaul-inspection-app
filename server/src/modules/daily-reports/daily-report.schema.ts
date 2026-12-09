@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { DailyActivityTypeEnum } from "generated/prisma";
 
 export const captionUpdateItem = z.object({
   attachmentId: z.string().min(1),
@@ -10,10 +9,8 @@ export const createDailyReportRequest = z.object({
   tankId: z.string().optional(),
   tankProcessId: z.string().optional(),
   reportDate: z.string().min(1),
-  activityType: z.nativeEnum(DailyActivityTypeEnum),
-  title: z.string().min(1).max(300),
-  description: z.string().min(1).max(20000),
-  recommendation: z.string().max(20000).optional(),
+  description: z.string().min(1).max(300),
+  remarks: z.string().max(20000).optional(),
   inspectorId: z.string().optional(),
   pertaminaPicId: z.string().optional(),
   newFileCaptions: z.array(z.string().max(300)).optional(),
@@ -34,10 +31,8 @@ export const updateDailyReportRequest = z.object({
   tankId: z.string().nullable().optional(),
   tankProcessId: z.string().nullable().optional(),
   reportDate: z.string().optional(),
-  activityType: z.nativeEnum(DailyActivityTypeEnum).optional(),
-  title: z.string().min(1).max(300).optional(),
-  description: z.string().min(1).max(20000).optional(),
-  recommendation: z.string().max(20000).nullable().optional(),
+  description: z.string().min(1).max(300).optional(),
+  remarks: z.string().max(20000).nullable().optional(),
   inspectorId: z.string().optional(),
   pertaminaPicId: z.string().optional(),
   removedAttachmentIds: z.array(z.string()).optional(),
@@ -53,7 +48,6 @@ export const listDailyReportsQuery = z.object({
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   search: z.string().optional(),
-  activityType: z.nativeEnum(DailyActivityTypeEnum).optional(),
   orderBy: z.enum(["reportDate"]).default("reportDate"),
   sortBy: z.enum(["asc", "desc"]).default("desc"),
   page: z.string().default("1").transform(Number),

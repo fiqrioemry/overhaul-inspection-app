@@ -1,6 +1,5 @@
 import { pgsql } from "@/lib/database";
 import {
-  FindingStatusEnum,
   InspectionRequestStatusEnum,
   ProcessStatusEnum,
   TankCategoryEnum,
@@ -9,7 +8,6 @@ import {
 import type {
   DailyActivitySummary,
   DashboardSummary,
-  FindingSummary,
   InProcessInspectionRequests,
   TankProgressDisplayProcess,
   TankProgressItem,
@@ -103,8 +101,6 @@ export class DashboardService {
       underOverhaulTanks,
       completedTanks,
       underOverhaulByLocation,
-      openFindings,
-      criticalFindings,
       pendingRequests,
       totalProcesses,
       completedProcesses,
@@ -121,8 +117,6 @@ export class DashboardService {
         },
       }),
       countUnderOverhaulTanksByLocation(),
-      pgsql.finding.count({ where: { status: FindingStatusEnum.OPEN, deletedAt: null } }),
-      pgsql.finding.count({ where: { status: FindingStatusEnum.OPEN, severity: "CRITICAL", deletedAt: null } }),
       pgsql.inspectionRequest.count({ where: { status: { not: InspectionRequestStatusEnum.PASSED }, deletedAt: null } }),
       pgsql.tankProcess.count({}),
       pgsql.tankProcess.count({ where: { status: ProcessStatusEnum.COMPLETED } }),
@@ -137,7 +131,6 @@ export class DashboardService {
         byLocation: underOverhaulByLocation,
       },
       processes: { total: totalProcesses, completed: completedProcesses },
-      findings: { open: openFindings, critical: criticalFindings },
       inspectionRequests: { pending: pendingRequests },
     };
   }
@@ -160,7 +153,6 @@ export class DashboardService {
           orderBy: { sequenceOrder: "asc" },
           select: { id: true, name: true, type: true, sequenceOrder: true, status: true },
         },
-        _count: { select: { findings: { where: { deletedAt: null } } } },
       },
     });
 
@@ -176,36 +168,6 @@ export class DashboardService {
         displayProcess: resolveDisplayProcess(tank.processes),
       };
     });
-  }
-
-  static async getFindingSummary(): Promise<FindingSummary> {
-    const [byStatus, bySeverity, recentFindings] = await Promise.all([
-      pgsql.finding.groupBy({
-        by: ["status"],
-        where: { deletedAt: null },
-        _count: { id: true },
-      }),
-      pgsql.finding.groupBy({
-        by: ["severity"],
-        where: { status: FindingStatusEnum.OPEN, deletedAt: null },
-        _count: { id: true },
-      }),
-      pgsql.finding.findMany({
-        where: { deletedAt: null, status: { in: [FindingStatusEnum.OPEN, FindingStatusEnum.IN_REPAIR] } },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        include: {
-          tank: { select: { id: true, tankNo: true } },
-          tankProcess: { select: { id: true, name: true } },
-        },
-      }),
-    ]);
-
-    return {
-      byStatus: byStatus.map((g) => ({ status: g.status, count: g._count.id })),
-      bySeverity: bySeverity.map((g) => ({ severity: g.severity, count: g._count.id })),
-      recent: recentFindings,
-    };
   }
 
   static async getTodayDailyActivities(limit = 3): Promise<DailyActivitySummary> {
@@ -239,8 +201,7 @@ export class DashboardService {
       total,
       items: reports.map((r) => ({
         id: r.id,
-        title: r.title,
-        activityType: r.activityType,
+        description: r.description,
         reportDate: r.reportDate,
         createdAt: r.createdAt,
         attachmentCount: r._count.attachments,

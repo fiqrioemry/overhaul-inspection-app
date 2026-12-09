@@ -1,11 +1,4 @@
 import { pgsql } from "@/lib/database";
-import { FindingStatusEnum } from "generated/prisma";
-
-export interface FindingDetail {
-  id: string;
-  findingNo: string;
-  status: string;
-}
 
 export interface DependencyDetail {
   processName: string;
@@ -15,12 +8,9 @@ export interface DependencyDetail {
 
 export interface EligibilityResult {
   eligible: boolean;
-  findings: FindingDetail[];
   dependencies: DependencyDetail[];
   reasons: string[];
 }
-
-const BLOCKING_FINDING_STATUSES: FindingStatusEnum[] = [FindingStatusEnum.OPEN, FindingStatusEnum.IN_REPAIR];
 
 export class EligibilityService {
   static async checkEligibility(tankProcessId: string): Promise<EligibilityResult> {
@@ -32,41 +22,19 @@ export class EligibilityService {
     if (!tankProcess) {
       return {
         eligible: false,
-        findings: [],
         dependencies: [],
         reasons: ["Process not found"],
       };
     }
 
-    const [blockingFindings, processDeps] = await Promise.all([
-      pgsql.finding.findMany({
-        where: {
-          tankProcessId,
-          isBlocking: true,
-          status: { in: BLOCKING_FINDING_STATUSES },
-          deletedAt: null,
-        },
-        select: { id: true, findingNo: true, status: true },
-      }),
-      pgsql.processDependency.findMany({
-        where: { processTemplateId: tankProcess.processTemplateId },
-        include: { requiredProcessTemplate: { select: { id: true, name: true } } },
-      }),
-    ]);
+    const processDeps = await pgsql.processDependency.findMany({
+      where: { processTemplateId: tankProcess.processTemplateId },
+      include: { requiredProcessTemplate: { select: { id: true, name: true } } },
+    });
 
     const reasons: string[] = [];
 
-    // 1. Findings check
-    const findingDetails: FindingDetail[] = blockingFindings.map((f) => ({
-      id: f.id,
-      findingNo: f.findingNo,
-      status: f.status,
-    }));
-    if (blockingFindings.length > 0) {
-      reasons.push(`${blockingFindings.length} blocking finding(s) still open`);
-    }
-
-    // 2. Dependency check (now based on process status, not result)
+    // Dependency check (now based on process status, not result)
     const dependencyDetails: DependencyDetail[] = [];
     for (const dep of processDeps) {
       const dependedProcess = await pgsql.tankProcess.findUnique({
@@ -93,7 +61,6 @@ export class EligibilityService {
 
     return {
       eligible: reasons.length === 0,
-      findings: findingDetails,
       dependencies: dependencyDetails,
       reasons,
     };

@@ -23,5 +23,5 @@ export interface TankProcessDetail {
     createdAt: Date;
     updatedAt: Date;
   } | null;
-  _count: { findings: number; inspectionRequests: number };
+  _count: { inspectionRequests: number };
 }

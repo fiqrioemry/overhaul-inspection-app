@@ -17,7 +17,7 @@ export class TankRepository {
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           select: { id: true, fileStorageId: true, attachmentUrl: true, caption: true, sortOrder: true, createdAt: true },
         },
-        _count: { select: { processes: true, findings: true, dailyReports: true } },
+        _count: { select: { processes: true, dailyReports: true } },
       },
     });
   }
@@ -49,7 +49,7 @@ export class TankRepository {
         take: limit,
         orderBy: { createdAt: "desc" },
         include: {
-          _count: { select: { processes: true, findings: true } },
+          _count: { select: { processes: true } },
         },
       }),
       pgsql.tank.count({ where }),
@@ -72,7 +72,6 @@ export class TankRepository {
       orderBy: { sequenceOrder: "asc" },
       include: {
         processTemplate: { select: { isOptional: true, applicabilityRule: true } },
-        _count: { select: { findings: true } },
       },
     });
   }

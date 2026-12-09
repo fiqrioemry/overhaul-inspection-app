@@ -23,5 +23,4 @@ export interface NotificationMetadata {
   tankId?: string;
   tankNo?: string;
   processName?: string;
-  findingNo?: string;
 }

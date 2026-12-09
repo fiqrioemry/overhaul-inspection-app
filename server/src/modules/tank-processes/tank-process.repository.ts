@@ -8,7 +8,7 @@ export class TankProcessRepository {
       include: {
         tank: { select: { id: true, tankNo: true } },
         processTemplate: true,
-        _count: { select: { findings: true, inspectionRequests: true } },
+        _count: { select: { inspectionRequests: true } },
       },
     });
   }
@@ -56,7 +56,7 @@ export class TankProcessRepository {
   }
 
   // Hard delete — TankProcess has no deletedAt column.
-  // Finding/InspectionRequest/TestRecord/DailyReport only SetNull their tankProcessId,
+  // InspectionRequest/TestRecord/DailyReport only SetNull their tankProcessId,
   // so the service must guard against removing a process those already reference.
   static async delete(id: string) {
     return pgsql.tankProcess.delete({ where: { id } });

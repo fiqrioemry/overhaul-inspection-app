@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import { pgsql } from "@/lib/database";
-import { Prisma, ProcessStatusEnum, FindingStatusEnum } from "generated/prisma";
+import { Prisma, ProcessStatusEnum } from "generated/prisma";
 import { TankProcessRepository } from "./tank-process.repository";
 import { UserRepository } from "@/modules/users/user.repository";
 import { tankProcessAction, tankProcessErrorMessage } from "@/config/constant/tank-process.constant";
@@ -13,13 +13,9 @@ const ALLOWED_STATUS_TRANSITIONS: Partial<Record<ProcessStatusEnum, ProcessStatu
 };
 
 // Statuses that may skip the normal guarded completion and complete a process directly.
-// This is an intentional bypass (the blocking-finding requirement is NOT re-validated
-// here) — it exists only for the "Mark as Completed" shortcut and must never be widened to
-// include a status the normal ALLOWED_STATUS_TRANSITIONS flow wouldn't eventually allow.
+// This is an intentional shortcut — it must never be widened to include a status the
+// normal ALLOWED_STATUS_TRANSITIONS flow wouldn't eventually allow.
 export const DIRECT_COMPLETE_ELIGIBLE_STATUSES: ProcessStatusEnum[] = [ProcessStatusEnum.NOT_STARTED, ProcessStatusEnum.IN_PROGRESS];
-
-// Findings with these statuses + isBlocking=true block review/completion
-const BLOCKING_FINDING_STATUSES = [FindingStatusEnum.OPEN, FindingStatusEnum.IN_REPAIR];
 
 /**
  * Timestamps a manually corrected process must end up with, derived entirely on the server —
@@ -46,17 +42,6 @@ export function resolveCorrectedTimestamps(
   return { startDate, finishDate: null };
 }
 
-async function countBlockingFindings(tankProcessId: string) {
-  return pgsql.finding.count({
-    where: {
-      tankProcessId,
-      isBlocking: true,
-      status: { in: BLOCKING_FINDING_STATUSES },
-      deletedAt: null,
-    },
-  });
-}
-
 export class TankProcessService {
   static async getProcessById(id: string) {
     const process = await TankProcessRepository.findById(id);
@@ -80,17 +65,6 @@ export class TankProcessService {
       });
     }
 
-    // Guard for COMPLETED: no blocking findings
-    if (data.status === ProcessStatusEnum.COMPLETED) {
-      const blocking = await countBlockingFindings(id);
-      if (blocking > 0) {
-        throw new HTTPException(422, {
-          message: `Cannot complete process: ${blocking} blocking finding(s) are unresolved.`,
-          cause: "BLOCKING_FINDINGS_EXIST",
-        });
-      }
-    }
-
     const now = new Date();
     return TankProcessRepository.updateStatus(id, {
       status: data.status,
@@ -101,8 +75,7 @@ export class TankProcessService {
   }
 
   // Direct-completion shortcut: transitions NOT_STARTED / IN_PROGRESS
-  // straight to COMPLETED in one operation, bypassing blocking-finding validation.
-  // Unlike updateStatus, this intentionally does NOT call countBlockingFindings.
+  // straight to COMPLETED in one operation, skipping the normal transition guard.
   static async completeDirect(id: string) {
     const process = await TankProcessRepository.findById(id);
     if (!process) {
@@ -134,11 +107,11 @@ export class TankProcessService {
    * Manual status correction for one tank process — an administrative repair for a status that
    * was recorded wrongly, not a workflow step. It intentionally allows any transition between
    * the workflow statuses, including backwards ones such as COMPLETED -> IN_PROGRESS, and
-   * therefore skips the blocking-finding / dependency guards that updateStatus
-   * enforces. Those guards remain in force for the normal workflow.
+   * therefore skips the dependency guards that updateStatus enforces. Those guards remain in
+   * force for the normal workflow.
    *
    * Scope is deliberately narrow: this touches the selected process row and nothing else.
-   * Findings and sibling processes are all left as they are.
+   * Sibling processes are all left as they are.
    */
   static async correctStatusManually(tankId: string, processId: string, data: CorrectProcessStatusRequest, actorUserId: string) {
     const process = await TankProcessRepository.findByIdWithOwner(processId);
@@ -224,7 +197,7 @@ export class TankProcessService {
   }
 
   // Removes a mistakenly-added process from a tank's workflow. Only allowed while the
-  // process is still NOT_STARTED. Findings/inspection requests/test records/daily reports are additionally checked
+  // process is still NOT_STARTED. Inspection requests/test records/daily reports are additionally checked
   // directly since those only SetNull on delete (they would otherwise be silently orphaned).
   static async deleteProcess(id: string) {
     const process = await TankProcessRepository.findById(id);
@@ -239,16 +212,15 @@ export class TankProcessService {
       });
     }
 
-    const [findingsCount, inspectionRequestsCount, testRecordsCount, dailyReportsCount] = await Promise.all([
-      pgsql.finding.count({ where: { tankProcessId: id, deletedAt: null } }),
+    const [inspectionRequestsCount, testRecordsCount, dailyReportsCount] = await Promise.all([
       pgsql.inspectionRequest.count({ where: { tankProcessId: id, deletedAt: null } }),
       pgsql.testRecord.count({ where: { tankProcessId: id } }),
       pgsql.dailyReport.count({ where: { tankProcessId: id, deletedAt: null } }),
     ]);
-    const linkedRecords = findingsCount + inspectionRequestsCount + testRecordsCount + dailyReportsCount;
+    const linkedRecords = inspectionRequestsCount + testRecordsCount + dailyReportsCount;
     if (linkedRecords > 0) {
       throw new HTTPException(422, {
-        message: "Cannot remove process: it already has findings, inspection requests, test records, or daily reports linked to it.",
+        message: "Cannot remove process: it already has inspection requests, test records, or daily reports linked to it.",
         cause: "PROCESS_HAS_LINKED_RECORDS",
       });
     }

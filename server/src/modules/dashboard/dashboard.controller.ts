@@ -14,11 +14,6 @@ export class DashboardController {
     return responseOK(c, dashboardSuccessMessage.GET_TANK_PROGRESS, data);
   }
 
-  static async getFindings(c: Context) {
-    const data = await DashboardService.getFindingSummary();
-    return responseOK(c, dashboardSuccessMessage.GET_FINDING_SUMMARY, data);
-  }
-
   static async getTests(c: Context) {
     const data = await DashboardService.getTestSummary();
     return responseOK(c, dashboardSuccessMessage.GET_TEST_SUMMARY, data);

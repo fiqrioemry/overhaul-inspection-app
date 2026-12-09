@@ -14,7 +14,6 @@
 
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { pgsql } from "@/lib/database";
-import { DailyActivityTypeEnum } from "generated/prisma";
 import { FileRepository } from "@/modules/files/file.repository";
 import { fileLimit } from "@/config/constant/file.constant";
 
@@ -69,9 +68,8 @@ beforeAll(async () => {
     data: {
       tankId,
       reportDate: new Date("2026-08-13"),
-      activityType: DailyActivityTypeEnum.MONITORING,
-      title: "Cleanup fixture",
-      description: "<p>test</p>",
+      description: "Cleanup fixture",
+      remarks: "<p>test</p>",
     },
   });
   reportId = report.id;
@@ -123,9 +121,8 @@ describe("FileRepository.findExpiredUnusedFiles", () => {
       data: {
         tankId,
         reportDate: new Date("2026-08-13"),
-        activityType: DailyActivityTypeEnum.MONITORING,
-        title: "Second report",
-        description: "<p>test</p>",
+        description: "Second report",
+        remarks: "<p>test</p>",
       },
     });
     await pgsql.dailyReportAttachment.create({

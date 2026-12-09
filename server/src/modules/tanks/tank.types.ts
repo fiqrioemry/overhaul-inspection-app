@@ -21,7 +21,7 @@ export interface TankListItem {
   shellCourseCount: number | null;
   createdAt: Date;
   updatedAt: Date;
-  _count: { processes: number; findings: number };
+  _count: { processes: number };
 }
 
 export interface TankShellCourse {
@@ -58,7 +58,7 @@ export interface TankDetail {
   createdByUser: { id: string; name: string } | null;
   shellCourses: TankShellCourse[];
   attachments: TankAttachment[];
-  _count: { processes: number; findings: number; dailyReports: number };
+  _count: { processes: number; dailyReports: number };
 }
 
 export interface TankProcessSummaryItem {
@@ -68,7 +68,6 @@ export interface TankProcessSummaryItem {
   sequenceOrder: number;
   status: string;
   processTemplate: { isOptional: boolean; applicabilityRule: string | null } | null;
-  _count: { findings: number };
 }
 
 export interface TankListResult {

@@ -13,11 +13,6 @@ async function compressForAI(file: File): Promise<{ base64: string; mimeType: st
   return { base64: compressed.toString("base64"), mimeType: "image/webp" };
 }
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  MONITORING: "Monitoring Rutin",
-  INSPECTION: "Inspeksi Teknis",
-};
-
 const LOCATION_LABELS: Record<string, string> = {
   SUNGAI_GERONG: "Sungai Gerong",
   PLADJU: "Pladju",
@@ -25,21 +20,18 @@ const LOCATION_LABELS: Record<string, string> = {
 
 export interface AIGenerateInput {
   files: File[];
-  activityType: string;
   tankId?: string;
   processName?: string;
   location?: string;
   descriptionDraft?: string;
-  recommendationDraft?: string;
+  remarksDraft?: string;
 }
 
 export interface AIGenerateResult {
-  /** Short, general but informative activity title (plain text, e.g. "Inspeksi visual hasil lasan") */
-  title: string;
-  /** HTML bullet list ready for the rich editor */
+  /** Short, general but informative activity description (plain text, e.g. "Inspeksi visual hasil lasan") */
   description: string;
-  /** HTML bullet list ready for the rich editor, or null when no recommendation applies */
-  recommendation: string | null;
+  /** HTML bullet list ready for the rich editor, or null when no remarks apply */
+  remarks: string | null;
   captions: string[];
   relevanceWarning: boolean;
   confidence?: number;
@@ -47,12 +39,11 @@ export interface AIGenerateResult {
 }
 
 function buildSystemPrompt(
-  activityType: string,
   tank: { tankNo: string; location: string | null; service: string | null; capacityM3: number | null } | null,
   processName: string | undefined,
   location: string | undefined,
   descriptionDraft: string | undefined,
-  recommendationDraft: string | undefined,
+  remarksDraft: string | undefined,
 ): string {
   const lines = [
     "Kamu adalah asisten AI untuk mendokumentasikan kegiatan inspeksi dan overhaul tangki penyimpanan minyak bumi di depot Pertamina Patra Niaga.",
@@ -63,22 +54,20 @@ function buildSystemPrompt(
     tank?.service ? `- Produk/Service: ${tank.service.replace(/_/g, " ")}` : null,
     tank?.capacityM3 ? `- Kapasitas: ${tank.capacityM3} m³` : null,
     processName ? `- Proses Pekerjaan: ${processName}` : null,
-    `- Jenis Kegiatan: ${ACTIVITY_LABELS[activityType] ?? activityType}`,
     "",
     "DRAFT DARI USER (gunakan sebagai konteks utama, jangan ubah maknanya):",
-    `- Draft Uraian Kegiatan: ${descriptionDraft?.trim() || "(kosong)"}`,
-    `- Draft Rekomendasi: ${recommendationDraft?.trim() || "(kosong)"}`,
+    `- Draft Deskripsi Kegiatan: ${descriptionDraft?.trim() || "(kosong)"}`,
+    `- Draft Catatan (remarks): ${remarksDraft?.trim() || "(kosong)"}`,
     "",
     "TUGAS:",
     "1. Analisis setiap foto yang diberikan secara teknis.",
-    "2. Buat JUDUL KEGIATAN (title) dalam bahasa Indonesia: singkat, UMUM, namun informatif — merangkum inti kegiatan, BUKAN daftar rinci.",
+    "2. Buat DESKRIPSI KEGIATAN (description) dalam bahasa Indonesia: singkat, UMUM, namun informatif — merangkum inti kegiatan, BUKAN daftar rinci.",
     "   - Maksimal 8 kata, plain text, tanpa tanda baca akhir, tanpa HTML.",
-    "   - Contoh: jika uraian berisi 'inspeksi visual hasil lasan, mencatat korosi, memastikan tanda visual sesuai standar', maka title cukup 'Inspeksi visual hasil lasan'.",
-    "3. Buat URAIAN KEGIATAN (description) dalam bahasa Indonesia, formal dan teknis, sebagai daftar poin.",
-    "4. Buat REKOMENDASI (recommendation) dalam bahasa Indonesia sebagai daftar poin.",
-    "   - Jika draft rekomendasi user tersedia, JADIKAN itu sebagai dasar utama dan rapikan bahasanya tanpa mengubah makna.",
-    "   - Jika draft rekomendasi kosong, boleh menyusun rekomendasi konservatif berdasarkan foto/konteks.",
-    "   - Jika tidak ada rekomendasi yang relevan, set recommendation ke null.",
+    "   - Contoh: jika kegiatan berisi 'inspeksi visual hasil lasan, mencatat korosi, memastikan tanda visual sesuai standar', maka description cukup 'Inspeksi visual hasil lasan'.",
+    "3. Buat CATATAN (remarks) dalam bahasa Indonesia, formal dan teknis, sebagai daftar poin yang menguraikan kegiatan dan hal yang perlu diperhatikan.",
+    "   - Jika draft catatan user tersedia, JADIKAN itu sebagai dasar utama dan rapikan bahasanya tanpa mengubah makna.",
+    "   - Jika tidak ada catatan yang relevan, set remarks ke null.",
+    "4. Gunakan draft deskripsi user (jika ada) sebagai dasar description tanpa mengubah maknanya.",
     "5. Buat CAPTION singkat untuk SETIAP foto (maksimal 15 kata, teknis dan deskriptif). Jumlah caption HARUS sama dengan jumlah foto.",
     "6. Set relevanceWarning ke true JIKA foto tidak berhubungan dengan kegiatan inspeksi/konstruksi/overhaul tangki industri.",
     "",
@@ -90,17 +79,16 @@ function buildSystemPrompt(
     "- JANGAN menyatakan pekerjaan 'accepted', 'rejected', atau 'passed' kecuali jelas disebutkan user.",
     "- Jika foto tidak cukup jelas, gunakan bahasa hati-hati seperti 'perlu dilakukan verifikasi visual lanjutan'.",
     "",
-    "FORMAT OUTPUT description & recommendation:",
-    "- HARUS berupa HTML bullet list yang valid: <ul><li>poin pertama</li><li>poin kedua</li></ul>",
+    "FORMAT OUTPUT remarks:",
+    "- remarks HARUS berupa HTML bullet list yang valid: <ul><li>poin pertama</li><li>poin kedua</li></ul>",
     "- Setiap poin adalah satu kalimat singkat. Maksimal 8 poin.",
     "- Tanpa teks pembuka/penutup di luar <ul>.",
-    "- description tidak boleh kosong. recommendation boleh null.",
+    "- description tidak boleh kosong. remarks boleh null.",
     "",
     "FORMAT RESPONS (JSON valid):",
     "{",
-    '  "title": "Inspeksi visual hasil lasan",',
-    '  "description": "<ul><li>...</li></ul>",',
-    '  "recommendation": "<ul><li>...</li></ul>",',
+    '  "description": "Inspeksi visual hasil lasan",',
+    '  "remarks": "<ul><li>...</li></ul>",',
     '  "captions": ["caption foto 1", "caption foto 2"],',
     '  "relevanceWarning": false,',
     '  "confidence": 0.0,',
@@ -130,12 +118,12 @@ function toBulletHtml(value: string | null | undefined): string | null {
 
 export class DailyReportAIService {
   static async generate(input: AIGenerateInput): Promise<AIGenerateResult> {
-    const { files, activityType, tankId, processName, location, descriptionDraft, recommendationDraft } = input;
+    const { files, tankId, processName, location, descriptionDraft, remarksDraft } = input;
     if (files.length === 0) {
       throw new HTTPException(400, { message: "Minimal satu foto diperlukan untuk generate AI" });
     }
 
-    // tankId is optional: general daily reports are documented without tankgit  context.
+    // tankId is optional: general daily reports are documented without tank context.
     let tank: { tankNo: string; location: string | null; service: string | null; capacityM3: number | null } | null = null;
     if (tankId) {
       tank = await pgsql.tank.findUnique({
@@ -158,7 +146,7 @@ export class DailyReportAIService {
       }),
     );
 
-    const systemPrompt = buildSystemPrompt(activityType, tank, processName, location, descriptionDraft, recommendationDraft);
+    const systemPrompt = buildSystemPrompt(tank, processName, location, descriptionDraft, remarksDraft);
 
     const client = getOpenAIClient();
     const response = await client.chat.completions.create({
@@ -171,7 +159,7 @@ export class DailyReportAIService {
           content: [
             {
               type: "text",
-              text: `Ini adalah ${files.length} foto dari kegiatan ${ACTIVITY_LABELS[activityType] ?? activityType}${tank ? ` pada tangki ${tank.tankNo}` : ""}. Buat uraian kegiatan, rekomendasi, dan caption untuk setiap foto (total ${files.length} caption).`,
+              text: `Ini adalah ${files.length} foto dari kegiatan inspeksi${tank ? ` pada tangki ${tank.tankNo}` : ""}. Buat deskripsi kegiatan, catatan, dan caption untuk setiap foto (total ${files.length} caption).`,
             },
             ...imageContents,
           ],
@@ -185,29 +173,26 @@ export class DailyReportAIService {
 
     try {
       const parsed = JSON.parse(raw) as {
-        title?: string;
         description?: string;
-        recommendation?: string | null;
+        remarks?: string | null;
         captions?: string[];
         relevanceWarning?: boolean;
         confidence?: number;
         notes?: string[];
       };
 
-      const description = toBulletHtml(parsed.description) ?? "<ul><li>Dokumentasi kegiatan inspeksi harian.</li></ul>";
-      const recommendation = toBulletHtml(parsed.recommendation ?? null);
-      // Title is plain text: strip any stray HTML, collapse whitespace, cap length.
-      const title =
-        (parsed.title ?? "")
+      const remarks = toBulletHtml(parsed.remarks ?? null);
+      // Description is plain text: strip any stray HTML, collapse whitespace, cap length.
+      const description =
+        (parsed.description ?? "")
           .replace(/<[^>]+>/g, " ")
           .replace(/\s+/g, " ")
           .trim()
           .slice(0, 300) || "Kegiatan Inspeksi Harian";
 
       return {
-        title,
         description,
-        recommendation,
+        remarks,
         captions: parsed.captions?.length ? parsed.captions : files.map((_, i) => `Foto dokumentasi ${i + 1}`),
         relevanceWarning: parsed.relevanceWarning ?? false,
         confidence: typeof parsed.confidence === "number" ? parsed.confidence : undefined,
