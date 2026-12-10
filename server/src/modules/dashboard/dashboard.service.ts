@@ -231,7 +231,7 @@ export class DashboardService {
     });
   }
 
-  static async getTodayDailyActivities(limit = 3): Promise<DailyActivitySummary> {
+  static async getTodayDailyActivities(limit = 4): Promise<DailyActivitySummary> {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     const end = new Date();
