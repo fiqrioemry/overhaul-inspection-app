@@ -17,6 +17,7 @@ import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
 import { useDailyReport, useUpdateDailyReport, useTankOptions, useTankProcessOptions } from "@/features/daily-reports/daily-reports.query";
 import type { DailyReportAttachment } from "@/features/daily-reports/daily-reports.api";
+import { DAILY_REPORT_MAX_PHOTOS } from "@/constants/daily-report.constant";
 import { ROUTES } from "@/constants/route.constant";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ const NO_PROCESS_VALUE = "__none__";
 type FormValues = z.infer<typeof schema>;
 type DailyReport = NonNullable<ReturnType<typeof useDailyReport>["data"]>;
 
-const MAX_ATTACHMENTS = 20;
+const MAX_ATTACHMENTS = DAILY_REPORT_MAX_PHOTOS;
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 

@@ -1,7 +1,7 @@
 // src/features/daily-reports/components/LastProgressSection.tsx
 import { useRef, useState } from "react";
 import { format } from "date-fns";
-import { Eye, ImagePlus, Loader2, Plus, ClipboardList, Trash2 } from "lucide-react";
+import { Eye, ImagePlus, Loader2, Pencil, Plus, ClipboardList, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/common/LoadingState";
 import ErrorState from "@/components/common/ErrorState";
@@ -11,21 +11,21 @@ import PermissionGate from "@/components/common/PermissionGate";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import InlineRichTextField from "@/components/fields/InlineRichTextField";
 import { PERMISSIONS } from "@/constants/permission.constant";
+import { DAILY_REPORT_MAX_PHOTOS } from "@/constants/daily-report.constant";
 import { useAuthStore } from "@/stores/auth.store";
 import { toast } from "sonner";
 import { useDailyReports, useInlineUpdateDailyReport, useAddDailyReportPhotos, useDeleteDailyReport } from "../daily-reports.query";
 import type { DailyReportSummary } from "../daily-reports.api";
-import AddDailyReportDialog from "./AddDailyReportDialog";
+import DailyReportFormDialog from "./DailyReportFormDialog";
 import DailyReportPhotosDialog from "./DailyReportPhotosDialog";
 
 const LATEST_COUNT = 3;
 const SHOW_ALL_LIMIT = 100;
-const MAX_ATTACHMENTS = 20;
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 // Column layout shared by the header and every row (see ProgressRow).
-const ROW_COLS = "grid-cols-[1fr_auto] gap-x-4 gap-y-1 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_8rem]";
+const ROW_COLS = "grid-cols-[1fr_auto] gap-x-4 gap-y-1 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_10rem]";
 
 // updatedAt is set when a report is created, so "edited" means it moved noticeably past createdAt.
 function wasEdited(report: DailyReportSummary): boolean {
@@ -36,10 +36,11 @@ interface ProgressRowProps {
   report: DailyReportSummary;
   canEdit: boolean;
   onViewPhotos: (report: DailyReportSummary) => void;
+  onEdit: (report: DailyReportSummary) => void;
   onDelete: (report: DailyReportSummary) => void;
 }
 
-function ProgressRow({ report, canEdit, onViewPhotos, onDelete }: ProgressRowProps) {
+function ProgressRow({ report, canEdit, onViewPhotos, onEdit, onDelete }: ProgressRowProps) {
   const inlineUpdate = useInlineUpdateDailyReport();
   const addPhotos = useAddDailyReportPhotos();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,8 +61,8 @@ function ProgressRow({ report, canEdit, onViewPhotos, onDelete }: ProgressRowPro
       }
       return true;
     });
-    const room = MAX_ATTACHMENTS - report.attachmentCount;
-    if (valid.length > room) toast.warning(`Only ${Math.max(room, 0)} more photo(s) fit in this report (max ${MAX_ATTACHMENTS}).`);
+    const room = DAILY_REPORT_MAX_PHOTOS - report.attachmentCount;
+    if (valid.length > room) toast.warning(`Only ${Math.max(room, 0)} more photo(s) fit in this report (max ${DAILY_REPORT_MAX_PHOTOS}).`);
     const files = valid.slice(0, Math.max(room, 0));
     if (files.length > 0) addPhotos.mutate({ id: report.id, files });
   }
@@ -105,13 +106,18 @@ function ProgressRow({ report, canEdit, onViewPhotos, onDelete }: ProgressRowPro
             variant="ghost"
             size="icon-sm"
             onClick={() => fileInputRef.current?.click()}
-            disabled={addPhotos.isPending || report.attachmentCount >= MAX_ATTACHMENTS}
+            disabled={addPhotos.isPending || report.attachmentCount >= DAILY_REPORT_MAX_PHOTOS}
             title="Add photos"
             aria-label="Add photos"
           >
             {addPhotos.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5 text-muted-foreground" />}
           </Button>
         </PermissionGate>
+        {canEdit && (
+          <Button variant="ghost" size="icon-sm" onClick={() => onEdit(report)} title="Edit progress" aria-label={`Edit progress dated ${format(new Date(report.reportDate), "dd MMM yyyy")}`}>
+            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+          </Button>
+        )}
         <PermissionGate permission={PERMISSIONS.DAILY_REPORT_DELETE}>
           <Button
             variant="ghost"
@@ -133,10 +139,12 @@ interface LastProgressSectionProps {
 }
 
 // "Last Progress" of one tank: its daily reports, newest first. Shows the latest three and can
-// expand to the whole list. Description and remarks are edited in place and save by themselves.
+// expand to the whole list. Description and remarks are edited in place and save by themselves;
+// the pencil opens the full form (date, description, remarks, photos).
 export default function LastProgressSection({ tankId }: LastProgressSectionProps) {
   const [showAll, setShowAll] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<DailyReportSummary | null>(null);
   const [photosFor, setPhotosFor] = useState<DailyReportSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DailyReportSummary | null>(null);
   const deleteMutation = useDeleteDailyReport();
@@ -186,7 +194,7 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
             </div>
             <div className="divide-y border-t">
               {items.map((report) => (
-                <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} onDelete={setDeleteTarget} />
+                <ProgressRow key={report.id} report={report} canEdit={canEdit} onViewPhotos={setPhotosFor} onEdit={setEditTarget} onDelete={setDeleteTarget} />
               ))}
             </div>
           </div>
@@ -202,7 +210,8 @@ export default function LastProgressSection({ tankId }: LastProgressSectionProps
         </>
       )}
 
-      <AddDailyReportDialog open={addOpen} onOpenChange={setAddOpen} tankId={tankId} />
+      <DailyReportFormDialog open={addOpen} onOpenChange={setAddOpen} tankId={tankId} />
+      {editTarget && <DailyReportFormDialog key={editTarget.id} report={editTarget} open onOpenChange={(open) => !open && setEditTarget(null)} tankId={tankId} />}
       <DailyReportPhotosDialog report={photosReport} onOpenChange={(open) => !open && setPhotosFor(null)} />
       <ConfirmDialog
         open={Boolean(deleteTarget)}

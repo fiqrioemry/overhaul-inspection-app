@@ -21,6 +21,9 @@ export default function TankEditPage() {
       diameterMm: values.diameterMm ? Number(values.diameterMm) : undefined,
       heightMm: values.heightMm ? Number(values.heightMm) : undefined,
       capacityM3: values.capacityM3 ? Number(values.capacityM3) : undefined,
+      // null (not undefined) so that emptying the field clears the stored year.
+      startYear: values.startYear ? Number(values.startYear) : null,
+      endYear: values.endYear ? Number(values.endYear) : null,
       // Renumber courses to close gaps from removals; drop empty optional text fields.
       shellCourses: values.shellCourses?.map((sc, index) => ({
         courseNo: index + 1,

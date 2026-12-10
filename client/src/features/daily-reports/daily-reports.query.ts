@@ -64,6 +64,7 @@ export function useUpdateDailyReport() {
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: DAILY_REPORT_KEYS.all });
       qc.invalidateQueries({ queryKey: DAILY_REPORT_KEYS.detail(id) });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       toast.success("Daily report updated successfully");
     },
     onError: (err: { message: string }) => {

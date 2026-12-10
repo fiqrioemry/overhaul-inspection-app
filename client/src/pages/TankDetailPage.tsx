@@ -115,6 +115,8 @@ export default function TankDetailPage() {
           <Fact label="Service / Product" value={tank.service ? TANK_SERVICE_LABEL[tank.service] : null} />
           <Fact label="QC Inspector" value={tank.qcInspector} />
           <Fact label="Contractor" value={tank.contractorName} />
+          <Fact label="Start Year" value={tank.startYear} />
+          <Fact label="End Year" value={tank.endYear} />
         </dl>
 
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4 rounded-md bg-muted/60 px-4 py-3 md:grid-cols-4">

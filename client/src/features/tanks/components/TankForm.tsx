@@ -43,6 +43,8 @@ export default function TankForm(props: TankFormProps) {
       category: "NON_OVERHAUL",
       qcInspector: "",
       contractorName: "",
+      startYear: "",
+      endYear: "",
       shellCourses: [{ courseNo: 1, thicknessMm: 0 }],
     },
   });
@@ -60,6 +62,8 @@ export default function TankForm(props: TankFormProps) {
           category: props.tank.category,
           qcInspector: props.tank.qcInspector ?? "",
           contractorName: props.tank.contractorName ?? "",
+          startYear: String(props.tank.startYear ?? ""),
+          endYear: String(props.tank.endYear ?? ""),
           shellCourses: props.tank.shellCourses.map((sc) => ({
             courseNo: sc.courseNo,
             thicknessMm: sc.thicknessMm,
@@ -159,6 +163,13 @@ export default function TankForm(props: TankFormProps) {
           </div>
         </FormSection>
 
+        <FormSection title="Schedule" description="Year the work starts and finishes. Both are optional.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ShortTextField control={form.control} name="startYear" label="Start Year" inputMode="numeric" maxLength={4} placeholder="e.g. 2025" />
+            <ShortTextField control={form.control} name="endYear" label="End Year" inputMode="numeric" maxLength={4} placeholder="e.g. 2026" />
+          </div>
+        </FormSection>
+
         <FormSection title="Shell courses" description="One row per course. Numbers are renumbered on save.">
           {editCourses.fields.length === 0 ? (
             <p className="text-sm text-muted-foreground">No shell courses. Add one below.</p>
@@ -226,6 +237,8 @@ export default function TankForm(props: TankFormProps) {
         <SelectField control={createForm.control} name="category" label="Category" options={[...TANK_CATEGORY_OPTIONS]} placeholder="Select category" />
         <ShortTextField control={createForm.control} name="qcInspector" label="QC Inspector" placeholder="QC inspector name" />
         <ShortTextField control={createForm.control} name="contractorName" label="Contractor Name" placeholder="Contractor name" />
+        <ShortTextField control={createForm.control} name="startYear" label="Start Year (optional)" inputMode="numeric" maxLength={4} placeholder="e.g. 2025" />
+        <ShortTextField control={createForm.control} name="endYear" label="End Year (optional)" inputMode="numeric" maxLength={4} placeholder="e.g. 2026" />
       </div>
       <ShortTextField control={createForm.control} name="capacityM3" label="Capacity (m³)" type="text" placeholder="e.g. 5000" />
       <div className="grid grid-cols-2 gap-4">

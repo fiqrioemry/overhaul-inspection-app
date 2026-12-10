@@ -54,6 +54,8 @@ export interface TankSummary {
   category: TankCategory;
   qcInspector: string | null;
   contractorName: string | null;
+  startYear: number | null;
+  endYear: number | null;
   createdAt: string;
   _count: { processes: number };
 }
@@ -103,6 +105,8 @@ export interface CreateTankPayload {
   category?: TankCategory;
   qcInspector?: string;
   contractorName?: string;
+  startYear?: number;
+  endYear?: number;
   shellCourses?: ShellCourseInput[];
   files?: File[];
   newFileCaptions?: string[];
@@ -118,6 +122,9 @@ export interface UpdateTankPayload {
   category?: TankCategory;
   qcInspector?: string;
   contractorName?: string;
+  /** null clears the stored year. */
+  startYear?: number | null;
+  endYear?: number | null;
   // When provided, fully replaces the tank's shell course set (add / edit / remove).
   shellCourses?: ShellCourseInput[];
 }
@@ -148,6 +155,8 @@ export async function createTank(data: CreateTankPayload): Promise<TankDetail> {
     if (rest.category) formData.append("category", rest.category);
     if (rest.qcInspector) formData.append("qcInspector", rest.qcInspector);
     if (rest.contractorName) formData.append("contractorName", rest.contractorName);
+    if (rest.startYear !== undefined) formData.append("startYear", String(rest.startYear));
+    if (rest.endYear !== undefined) formData.append("endYear", String(rest.endYear));
     if (rest.shellCourses && rest.shellCourses.length > 0) {
       formData.append("shellCourses", JSON.stringify(rest.shellCourses));
     }

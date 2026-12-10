@@ -118,6 +118,8 @@ export default function TankListPage() {
                         <th className="px-4 py-3 font-medium">Location</th>
                         <th className="px-4 py-3 font-medium">QC Inspector</th>
                         <th className="px-4 py-3 font-medium">Contractor</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Start Year</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">End Year</th>
                         <th className="px-4 py-3 font-medium">Category</th>
                         <th className="w-14 px-4 py-3" />
                       </tr>
@@ -137,6 +139,8 @@ export default function TankListPage() {
                             <td className="px-4 py-3.5 text-muted-foreground">{location ?? "—"}</td>
                             <td className="px-4 py-3.5 text-muted-foreground">{tank.qcInspector || "—"}</td>
                             <td className="px-4 py-3.5 text-muted-foreground">{tank.contractorName || "—"}</td>
+                            <td className="px-4 py-3.5 tabular-nums text-muted-foreground">{tank.startYear ?? "—"}</td>
+                            <td className="px-4 py-3.5 tabular-nums text-muted-foreground">{tank.endYear ?? "—"}</td>
                             <td className="px-4 py-3.5">
                               <StatusBadge status={tank.category} />
                             </td>

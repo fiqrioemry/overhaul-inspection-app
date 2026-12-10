@@ -1,6 +1,7 @@
 // src/features/daily-reports/daily-reports.api.ts
 import api from "@/lib/axios";
 import { parseContentDispositionFilename } from "@/utils/downloadFile";
+import { compressImages } from "@/utils/compressImage";
 import type { ResponseSuccess, ResponseList } from "@/types/response.type";
 import type { PaginatedResponse } from "@/types/pagination.type";
 
@@ -137,7 +138,7 @@ export async function createDailyReport(payload: CreateDailyReportPayload): Prom
   if (payload.remarks) formData.append("remarks", payload.remarks);
   if (payload.inspectorId) formData.append("inspectorId", payload.inspectorId);
   if (payload.pertaminaPicId) formData.append("pertaminaPicId", payload.pertaminaPicId);
-  payload.files.forEach((file) => formData.append("attachments", file));
+  (await compressImages(payload.files)).forEach((file) => formData.append("attachments", file));
   if (payload.newFileCaptions && payload.newFileCaptions.length > 0) {
     formData.append("newFileCaptions", JSON.stringify(payload.newFileCaptions));
   }
@@ -154,7 +155,7 @@ export async function updateDailyReport(id: string, payload: UpdateDailyReportPa
   if (payload.remarks !== undefined) formData.append("remarks", payload.remarks ?? "");
   if (payload.inspectorId) formData.append("inspectorId", payload.inspectorId);
   if (payload.pertaminaPicId) formData.append("pertaminaPicId", payload.pertaminaPicId);
-  (payload.newFiles ?? []).forEach((file) => formData.append("attachments", file));
+  (await compressImages(payload.newFiles ?? [])).forEach((file) => formData.append("attachments", file));
   formData.append("removedAttachmentIds", JSON.stringify(payload.removedAttachmentIds ?? []));
   formData.append("captions", JSON.stringify(payload.captions ?? []));
   if (payload.sortOrders && payload.sortOrders.length > 0) {
@@ -185,7 +186,7 @@ export async function generateAIDailyReport(payload: AIGeneratePayload): Promise
   if (payload.location) formData.append("location", payload.location);
   if (payload.descriptionDraft) formData.append("descriptionDraft", payload.descriptionDraft);
   if (payload.remarksDraft) formData.append("remarksDraft", payload.remarksDraft);
-  payload.files.forEach((file) => formData.append("attachments", file));
+  (await compressImages(payload.files)).forEach((file) => formData.append("attachments", file));
   const res = await api.post<ResponseSuccess<AIGenerateResult>>("/daily-reports/ai/generate", formData);
   return res.data.data!;
 }

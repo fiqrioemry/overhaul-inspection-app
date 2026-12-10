@@ -16,6 +16,8 @@ export default function TankCreatePage() {
       diameterMm: values.diameterMm ? Number(values.diameterMm) : undefined,
       heightMm: values.heightMm ? Number(values.heightMm) : undefined,
       capacityM3: values.capacityM3 ? Number(values.capacityM3) : undefined,
+      startYear: values.startYear ? Number(values.startYear) : undefined,
+      endYear: values.endYear ? Number(values.endYear) : undefined,
       files: files.length > 0 ? files : undefined,
     };
     createMutation.mutate(payload, {
