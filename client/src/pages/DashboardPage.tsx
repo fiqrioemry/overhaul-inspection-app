@@ -47,9 +47,10 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
           <TankProgressSection className="lg:col-span-2" tanks={tanksQuery.data ?? []} totalUnderOverhaul={summary.tanks.underOverhaul} />
-          <div className="space-y-10">
+          {/* Below lg the column dissolves into the grid so today's activity can lead the tank list. */}
+          <div className="contents lg:block lg:space-y-10">
             <LocationProgressSection locations={summary.locations} />
-            <ActivityTimeline activities={dailyActivities} />
+            <ActivityTimeline className="order-first lg:order-none" activities={dailyActivities} />
           </div>
         </div>
 

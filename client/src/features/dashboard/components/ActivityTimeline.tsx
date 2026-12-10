@@ -4,18 +4,19 @@ import { ChevronRight, Paperclip } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import SectionHeader from "@/components/common/SectionHeader";
 import { ROUTES } from "@/constants/route.constant";
+import { cn } from "@/lib/utils";
 import { htmlToPlainText } from "@/utils/richText";
 import type { DailyActivitySummary } from "../dashboard.api";
 
 export const VIEW_ALL_LINK = "inline-flex items-center gap-0.5 rounded text-xs text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring";
 
 // Today's daily reports as a timeline, newest first: what was done, on which tank, by whom, when.
-export default function ActivityTimeline({ activities }: { activities: DailyActivitySummary | undefined }) {
+export default function ActivityTimeline({ activities, className }: { activities: DailyActivitySummary | undefined; className?: string }) {
   const items = activities?.items ?? [];
   const more = activities ? activities.total - items.length : 0;
 
   return (
-    <section aria-label="Today's activity" className="space-y-3">
+    <section aria-label="Today's activity" className={cn("space-y-3", className)}>
       <SectionHeader
         title="Today's activity"
         description={activities ? `${activities.total} daily ${activities.total === 1 ? "report" : "reports"} today` : undefined}
