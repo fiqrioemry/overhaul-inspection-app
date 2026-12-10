@@ -15,6 +15,8 @@ export interface TankListItem {
   category: string;
   qcInspector: string | null;
   contractorName: string | null;
+  startYear: number | null;
+  endYear: number | null;
   location: string | null;
   capacityM3: number | null;
   service: string | null;
@@ -55,6 +57,8 @@ export interface TankDetail {
   category: string;
   qcInspector: string | null;
   contractorName: string | null;
+  startYear: number | null;
+  endYear: number | null;
   location: string | null;
   capacityM3: number | null;
   service: string | null;

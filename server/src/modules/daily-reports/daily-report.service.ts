@@ -19,7 +19,7 @@ import { sanitizeHtml } from "@/utils/sanitize-html";
 import type { CreateDailyReportRequest, UpdateDailyReportRequest, ListDailyReportsQuery } from "./daily-report.schema";
 import type { DailyReportAttachmentItem, DailyReportListItem, DailyReportListResult } from "./daily-report.types";
 
-const MAX_ATTACHMENTS = 20;
+const MAX_ATTACHMENTS = 35;
 const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8 MB
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DAILY_REPORT_BLOCKED_STATUSES: ProcessStatusEnum[] = [ProcessStatusEnum.NOT_STARTED, ProcessStatusEnum.COMPLETED];

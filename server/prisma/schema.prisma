@@ -562,6 +562,9 @@ model Tank {
   category         TankCategoryEnum  @default(NON_OVERHAUL) @map("category")
   qcInspector      String?           @map("qc_inspector")
   contractorName   String?           @map("contractor_name")
+  // Calendar years the work on the tank started and finished; either may be unknown.
+  startYear        Int?              @map("start_year")
+  endYear          Int?              @map("end_year")
   createdBy        String?           @map("created_by")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")

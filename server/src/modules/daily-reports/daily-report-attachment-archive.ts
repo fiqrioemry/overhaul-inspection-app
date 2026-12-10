@@ -148,7 +148,7 @@ export async function assertArchiveEntriesReadable(
  * headers instead of a mid-flight connection abort that the browser reports as a bare CORS
  * failure.
  *
- * Memory is bounded by the per-report attachment cap (20) and the images are already
+ * Memory is bounded by the per-report attachment cap (35) and the images are already
  * webp-compressed, so the whole archive is single-digit megabytes.
  */
 export async function buildAttachmentsArchiveBuffer(

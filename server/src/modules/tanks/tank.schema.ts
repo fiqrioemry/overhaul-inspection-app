@@ -9,6 +9,10 @@ const optionalName = z
   .transform((value) => value || null)
   .optional();
 
+// Optional calendar year; null clears a stored one. The end >= start rule is checked in the service,
+// where an update can be compared with the stored values.
+const year = z.number().int().min(1900, "Year must be 1900 or later").max(2100, "Year must be 2100 or earlier").nullable().optional();
+
 export const shellCourseInput = z.object({
   courseNo: z.number().int().min(1),
   thicknessMm: z.number().positive().optional(),
@@ -31,6 +35,8 @@ export const createTankRequest = z.object({
   category: z.nativeEnum(TankCategoryEnum).optional(),
   qcInspector: optionalName,
   contractorName: optionalName,
+  startYear: year,
+  endYear: year,
   shellCourses: z.array(shellCourseInput).optional(),
   newFileCaptions: z.array(z.string().max(300)).optional(),
 });

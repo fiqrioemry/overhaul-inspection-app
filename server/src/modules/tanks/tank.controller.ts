@@ -53,6 +53,8 @@ export class TankController {
         category: str(body["category"]),
         qcInspector: str(body["qcInspector"]),
         contractorName: str(body["contractorName"]),
+        startYear: num(body["startYear"]),
+        endYear: num(body["endYear"]),
         shellCourses: parseJsonField<unknown[]>(body["shellCourses"], []),
         newFileCaptions: parseJsonField<string[]>(body["newFileCaptions"], []),
       });

@@ -24,6 +24,12 @@ function validateDocumentFiles(files: File[]) {
   for (const file of files) assertAllowedDocumentFile(file, MAX_FILE_SIZE);
 }
 
+function assertYearRange(startYear: number | null | undefined, endYear: number | null | undefined) {
+  if (startYear != null && endYear != null && endYear < startYear) {
+    throw new HTTPException(422, { message: "End year cannot be earlier than start year", cause: "INVALID_YEAR_RANGE" });
+  }
+}
+
 // Maps the DB-level partial unique index violation (tanks_tank_no_active_unique) — which can
 // still fire under a concurrent create/update race — to a clear 409 instead of a 500.
 function rethrowTankNoConflict(err: unknown): never {
@@ -45,6 +51,7 @@ export class TankService {
     }
 
     validateDocumentFiles(files);
+    assertYearRange(data.startYear, data.endYear);
 
     // Process + upload document attachments to MinIO outside the transaction.
     const fileRecords = files.length > 0 && c
@@ -67,6 +74,8 @@ export class TankService {
           category: data.category,
           qcInspector: data.qcInspector,
           contractorName: data.contractorName,
+          startYear: data.startYear,
+          endYear: data.endYear,
           createdBy,
         },
       });
@@ -134,6 +143,8 @@ export class TankService {
       category: t.category,
       qcInspector: t.qcInspector,
       contractorName: t.contractorName,
+      startYear: t.startYear,
+      endYear: t.endYear,
       location: t.location,
       capacityM3: t.capacityM3,
       service: t.service,
@@ -205,6 +216,9 @@ export class TankService {
         throw new HTTPException(409, { message: "Tank No sudah digunakan oleh tank aktif", cause: "TANK_NO_EXISTS" });
       }
     }
+
+    // A field left out of the PATCH keeps its stored value, so the range is checked on the result.
+    assertYearRange(data.startYear !== undefined ? data.startYear : tank.startYear, data.endYear !== undefined ? data.endYear : tank.endYear);
 
     const { shellCourses, ...scalars } = data;
 
