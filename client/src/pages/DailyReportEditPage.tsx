@@ -342,7 +342,7 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.DAILY_REPORT_DETAIL.replace(":id", reportId))} type="button">
+        <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.DAILY_REPORTS)} type="button">
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
 
@@ -444,7 +444,7 @@ function DailyReportEditContent({ report, reportId }: { report: DailyReport; rep
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => navigate(ROUTES.DAILY_REPORT_DETAIL.replace(":id", reportId))} disabled={updateMutation.isPending}>
+          <Button type="button" variant="outline" onClick={() => navigate(ROUTES.DAILY_REPORTS)} disabled={updateMutation.isPending}>
             Cancel
           </Button>
 
