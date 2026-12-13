@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 
-// File kinds a tank can carry: drawings and maps are PDFs, scans or Word/Excel files.
+// File kinds accepted as documents (tank drawings and maps, reference documents): PDFs, scans or Word/Excel files.
 export const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
   "application/pdf",
   "application/msword",

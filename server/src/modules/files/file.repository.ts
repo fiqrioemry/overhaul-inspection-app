@@ -74,6 +74,7 @@ export class FileRepository {
         tankAttachments: { none: { deletedAt: null } },
         inspectionRequestAttachments: { none: { deletedAt: null } },
         testRecordAttachments: { none: { deletedAt: null } },
+        referenceDocuments: { none: { deletedAt: null } },
         avatarOfUser: null,
         logoOfCompany: null,
       },
@@ -98,6 +99,7 @@ export class FileRepository {
       await tx.tankAttachment.deleteMany({ where: referencing });
       await tx.inspectionRequestAttachment.deleteMany({ where: referencing });
       await tx.testRecordAttachment.deleteMany({ where: referencing });
+      await tx.referenceDocument.deleteMany({ where: referencing });
       await tx.fileStorage.delete({ where: { id } });
     });
   }

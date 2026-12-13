@@ -1,6 +1,6 @@
 import { Prisma } from "generated/prisma";
 import { pgsql as database } from "@/lib/database";
-import { AddCriteriaReferenceRequest, CreateAcceptanceCriteriaRequest, ListAcceptanceCriteriaQuery, UpdateAcceptanceCriteriaRequest } from "@/modules/acceptance-criteria/acceptance-criteria.schema";
+import { CreateAcceptanceCriteriaRequest, ListAcceptanceCriteriaQuery, UpdateAcceptanceCriteriaRequest } from "@/modules/acceptance-criteria/acceptance-criteria.schema";
 
 const criteriaSelect = {
   id: true,
@@ -22,19 +22,6 @@ const criteriaSelect = {
   updatedAt: true,
 } as const;
 
-const criteriaReferenceSelect = {
-  id: true,
-  criteriaId: true,
-  referenceDocumentId: true,
-  clause: true,
-  page: true,
-  notes: true,
-  createdAt: true,
-  referenceDocument: {
-    select: { id: true, code: true, title: true, documentType: true },
-  },
-} as const;
-
 export class AcceptanceCriteriaRepository {
   static async create(data: CreateAcceptanceCriteriaRequest) {
     return database.acceptanceCriteria.create({
@@ -53,9 +40,6 @@ export class AcceptanceCriteriaRepository {
         isRequired: data.isRequired,
         severity: data.severity,
         status: data.status,
-        criteriaRefs: {
-          create: data.referenceDocumentIds.map((id) => ({ referenceDocumentId: id })),
-        },
       },
       select: criteriaSelect,
     });
@@ -64,10 +48,7 @@ export class AcceptanceCriteriaRepository {
   static async findById(id: string) {
     return database.acceptanceCriteria.findUnique({
       where: { id, deletedAt: null },
-      select: {
-        ...criteriaSelect,
-        criteriaRefs: { select: criteriaReferenceSelect },
-      },
+      select: criteriaSelect,
     });
   }
 
@@ -97,12 +78,7 @@ export class AcceptanceCriteriaRepository {
     const [criteria, total] = await Promise.all([
       database.acceptanceCriteria.findMany({
         where,
-        select: {
-          ...criteriaSelect,
-          criteriaRefs: {
-            select: { id: true, referenceDocument: { select: { id: true, code: true, title: true } } },
-          },
-        },
+        select: criteriaSelect,
         orderBy: { [orderBy]: sortBy },
         skip: (page - 1) * limit,
         take: limit,
@@ -145,49 +121,5 @@ export class AcceptanceCriteriaRepository {
 
   static async countProcessUsage(id: string) {
     return database.processCriteriaTemplate.count({ where: { criteriaId: id } });
-  }
-
-  // Criteria references
-  static async addReference(criteriaId: string, data: AddCriteriaReferenceRequest) {
-    return database.criteriaReference.create({
-      data: {
-        criteriaId,
-        referenceDocumentId: data.referenceDocumentId,
-        clause: data.clause ?? null,
-        page: data.page ?? null,
-        notes: data.notes ?? null,
-      },
-      select: criteriaReferenceSelect,
-    });
-  }
-
-  static async findReferenceById(id: string) {
-    return database.criteriaReference.findUnique({
-      where: { id },
-      select: { id: true, criteriaId: true },
-    });
-  }
-
-  static async findReferenceByUnique(criteriaId: string, referenceDocumentId: string) {
-    return database.criteriaReference.findUnique({
-      where: { criteriaId_referenceDocumentId: { criteriaId, referenceDocumentId } },
-      select: { id: true },
-    });
-  }
-
-  static async listReferences(criteriaId: string) {
-    return database.criteriaReference.findMany({
-      where: { criteriaId },
-      select: criteriaReferenceSelect,
-      orderBy: { createdAt: "asc" },
-    });
-  }
-
-  static async deleteReference(id: string) {
-    return database.criteriaReference.delete({ where: { id } });
-  }
-
-  static async countReferences(criteriaId: string) {
-    return database.criteriaReference.count({ where: { criteriaId } });
   }
 }

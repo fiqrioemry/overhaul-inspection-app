@@ -1,79 +1,54 @@
 import { Prisma } from "generated/prisma";
 import { pgsql as database } from "@/lib/database";
-import { CreateReferenceDocumentRequest, ListReferenceDocumentsQuery, UpdateReferenceDocumentRequest } from "@/modules/reference-documents/reference-document.schema";
+import type { ListReferenceDocumentsQuery } from "@/modules/reference-documents/reference-document.schema";
+import type { ReferenceDocumentItem } from "@/modules/reference-documents/reference-document.types";
 
 const refDocSelect = {
   id: true,
-  code: true,
-  title: true,
-  documentType: true,
-  revision: true,
-  issuer: true,
-  fileUrl: true,
-  status: true,
+  name: true,
   createdAt: true,
   updatedAt: true,
+  fileStorage: { select: { id: true, url: true, mimeType: true, size: true, meta: true } },
 } as const;
 
+type ReferenceDocumentRow = Prisma.ReferenceDocumentGetPayload<{ select: typeof refDocSelect }>;
+
+// Shapes a row for the API: the file's metadata sits under `file`, with the upload name lifted out of meta.
+export function toReferenceDocumentItem(row: ReferenceDocumentRow): ReferenceDocumentItem {
+  const { fileStorage, ...rest } = row;
+  return {
+    ...rest,
+    file: fileStorage
+      ? {
+          id: fileStorage.id,
+          url: fileStorage.url,
+          mimeType: fileStorage.mimeType,
+          size: fileStorage.size,
+          originalName: (fileStorage.meta as { originalName?: string } | null)?.originalName ?? null,
+        }
+      : null,
+  };
+}
+
 export class ReferenceDocumentRepository {
-  static async create(data: CreateReferenceDocumentRequest) {
-    return database.referenceDocument.create({
-      data: {
-        code: data.code,
-        title: data.title,
-        documentType: data.documentType,
-        revision: data.revision ?? null,
-        issuer: data.issuer ?? null,
-        fileUrl: data.fileUrl || null,
-        status: data.status,
-      },
-      select: refDocSelect,
-    });
+  static async create(tx: Prisma.TransactionClient, data: { name: string; fileStorageId: string }) {
+    const row = await tx.referenceDocument.create({ data, select: refDocSelect });
+    return toReferenceDocumentItem(row);
   }
 
   static async findById(id: string) {
-    return database.referenceDocument.findUnique({
-      where: { id, deletedAt: null },
-      select: {
-        ...refDocSelect,
-        criteriaRefs: {
-          select: {
-            id: true,
-            criteriaId: true,
-            clause: true,
-            page: true,
-            notes: true,
-            criteria: { select: { id: true, code: true, name: true } },
-          },
-        },
-      },
-    });
-  }
-
-  static async findByCode(code: string) {
-    return database.referenceDocument.findUnique({
-      where: { code },
-      select: { id: true },
-    });
+    const row = await database.referenceDocument.findFirst({ where: { id, deletedAt: null }, select: refDocSelect });
+    return row ? toReferenceDocumentItem(row) : null;
   }
 
   static async findMany(query: ListReferenceDocumentsQuery) {
-    const { page, limit, search, documentType, status, orderBy, sortBy } = query;
-
+    const { page, limit, search, orderBy, sortBy } = query;
     const where: Prisma.ReferenceDocumentWhereInput = {
       deletedAt: null,
-      ...(search && {
-        OR: [
-          { code: { contains: search, mode: "insensitive" } },
-          { title: { contains: search, mode: "insensitive" } },
-          { issuer: { contains: search, mode: "insensitive" } },
-        ],
-      }),
-      ...(documentType && { documentType }),
-      ...(status && { status }),
+      ...(search && { name: { contains: search, mode: "insensitive" } }),
     };
 
-    const [documents, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       database.referenceDocument.findMany({
         where,
         select: refDocSelect,
@@ -84,35 +59,20 @@ export class ReferenceDocumentRepository {
       database.referenceDocument.count({ where }),
     ]);
 
-    return { documents, total };
+    return { documents: rows.map(toReferenceDocumentItem), total };
   }
 
-  static async update(id: string, data: UpdateReferenceDocumentRequest) {
-    return database.referenceDocument.update({
-      where: { id, deletedAt: null },
-      data: {
-        ...(data.code !== undefined && { code: data.code }),
-        ...(data.title !== undefined && { title: data.title }),
-        ...(data.documentType !== undefined && { documentType: data.documentType }),
-        ...(data.revision !== undefined && { revision: data.revision }),
-        ...(data.issuer !== undefined && { issuer: data.issuer }),
-        ...(data.fileUrl !== undefined && { fileUrl: data.fileUrl || null }),
-        ...(data.status !== undefined && { status: data.status }),
-      },
-      select: refDocSelect,
-    });
+  static async update(tx: Prisma.TransactionClient, id: string, data: { name?: string; fileStorageId?: string }) {
+    const row = await tx.referenceDocument.update({ where: { id }, data, select: refDocSelect });
+    return toReferenceDocumentItem(row);
   }
 
-  static async softDelete(id: string) {
-    return database.referenceDocument.update({
-      where: { id, deletedAt: null },
-      data: { deletedAt: new Date() },
-    });
+  static async softDelete(tx: Prisma.TransactionClient, id: string) {
+    return tx.referenceDocument.update({ where: { id }, data: { deletedAt: new Date() }, select: { fileStorageId: true } });
   }
 
-  static async countCriteriaUsing(id: string) {
-    return database.criteriaReference.count({
-      where: { referenceDocumentId: id },
-    });
+  static async fileIdOf(id: string) {
+    const row = await database.referenceDocument.findFirst({ where: { id, deletedAt: null }, select: { fileStorageId: true } });
+    return row?.fileStorageId ?? null;
   }
 }

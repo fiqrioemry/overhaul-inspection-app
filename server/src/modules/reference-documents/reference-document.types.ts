@@ -7,30 +7,22 @@ export interface PaginationMeta {
   hasPreviousPage: boolean;
 }
 
+export interface ReferenceDocumentFile {
+  id: string;
+  url: string;
+  mimeType: string | null;
+  size: number;
+  /** The name the file had when it was uploaded. */
+  originalName: string | null;
+}
+
 export interface ReferenceDocumentItem {
   id: string;
-  code: string;
-  title: string;
-  documentType: string;
-  revision: string | null;
-  issuer: string | null;
-  fileUrl: string | null;
-  status: string;
+  name: string;
+  /** Null only for documents that predate the upload flow. */
+  file: ReferenceDocumentFile | null;
   createdAt: Date;
   updatedAt: Date;
-}
-
-export interface CriteriaRefEntry {
-  id: string;
-  criteriaId: string;
-  clause: string | null;
-  page: string | null;
-  notes: string | null;
-  criteria: { id: string; code: string; name: string };
-}
-
-export interface ReferenceDocumentDetail extends ReferenceDocumentItem {
-  criteriaRefs: CriteriaRefEntry[];
 }
 
 export interface ReferenceDocumentListResult {

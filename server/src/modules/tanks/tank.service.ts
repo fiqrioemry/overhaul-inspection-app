@@ -4,7 +4,7 @@ import { Prisma, TankCategoryEnum } from "generated/prisma";
 import { pgsql } from "@/lib/database";
 import { TankRepository } from "./tank.repository";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
-import { assertAllowedDocumentFile } from "./tank-document.rules";
+import { assertAllowedDocumentFile } from "@/modules/files/document-file.rules";
 import { FileService } from "@/modules/files/file.service";
 import { ProcessGenerationService } from "@/services/process-generation.service";
 import { withProcessRef } from "@/modules/tank-processes/process-ref";

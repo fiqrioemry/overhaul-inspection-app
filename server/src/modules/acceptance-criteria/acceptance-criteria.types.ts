@@ -25,22 +25,6 @@ export interface AcceptanceCriteriaItem {
   status: string;
   createdAt: Date;
   updatedAt: Date;
-  criteriaRefs: Array<{ id: string; referenceDocument: { id: string; code: string; title: string } }>;
-}
-
-export interface CriteriaReferenceItem {
-  id: string;
-  criteriaId: string;
-  referenceDocumentId: string;
-  clause: string | null;
-  page: string | null;
-  notes: string | null;
-  createdAt: Date;
-  referenceDocument: { id: string; code: string; title: string; documentType: string };
-}
-
-export interface AcceptanceCriteriaDetail extends AcceptanceCriteriaItem {
-  criteriaRefs: CriteriaReferenceItem[];
 }
 
 export interface AcceptanceCriteriaListResult {

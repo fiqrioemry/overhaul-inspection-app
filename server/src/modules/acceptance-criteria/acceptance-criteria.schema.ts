@@ -16,7 +16,6 @@ export const createAcceptanceCriteriaRequest = z.object({
   isRequired: z.boolean().default(true),
   severity: z.nativeEnum(CriteriaSeverity).default(CriteriaSeverity.MAJOR),
   status: z.nativeEnum(MasterDataStatus).default(MasterDataStatus.DRAFT),
-  referenceDocumentIds: z.array(z.string().min(1)).min(1, "At least one reference document is required"),
 });
 
 export const updateAcceptanceCriteriaRequest = z.object({
@@ -47,14 +46,6 @@ export const listAcceptanceCriteriaQuery = z.object({
   sortBy: z.enum(["asc", "desc"]).default("asc"),
 });
 
-export const addCriteriaReferenceRequest = z.object({
-  referenceDocumentId: z.string().min(1),
-  clause: z.string().max(100).optional(),
-  page: z.string().max(20).optional(),
-  notes: z.string().max(500).optional(),
-});
-
 export type CreateAcceptanceCriteriaRequest = z.infer<typeof createAcceptanceCriteriaRequest>;
 export type UpdateAcceptanceCriteriaRequest = z.infer<typeof updateAcceptanceCriteriaRequest>;
 export type ListAcceptanceCriteriaQuery = z.infer<typeof listAcceptanceCriteriaQuery>;
-export type AddCriteriaReferenceRequest = z.infer<typeof addCriteriaReferenceRequest>;

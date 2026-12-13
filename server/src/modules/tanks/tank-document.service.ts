@@ -4,7 +4,7 @@ import { TankDocumentCategory } from "generated/prisma";
 import { pgsql } from "@/lib/database";
 import { FileService } from "@/modules/files/file.service";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
-import { assertAllowedDocumentFile, extensionOf, fitDocumentName, withExtension } from "./tank-document.rules";
+import { assertAllowedDocumentFile, extensionOf, fitDocumentName, withExtension } from "@/modules/files/document-file.rules";
 
 const DOCUMENT_STORAGE_MODULE = "TANK_DOCUMENT";
 // Drawings and scans run larger than the photos and forms attached elsewhere.
