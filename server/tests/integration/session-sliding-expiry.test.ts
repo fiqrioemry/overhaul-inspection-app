@@ -43,10 +43,10 @@ afterAll(async () => {
   await pgsql.$disconnect();
 });
 
-async function login() {
+async function login(headers: Record<string, string> = {}) {
   const res = await app.request("/auth/login", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ email, password }),
   });
   expect(res.status).toBe(200);
@@ -59,6 +59,34 @@ async function login() {
 const me = (cookie: string) => app.request("/auth/me", { headers: { Cookie: cookie } });
 const setExpiry = (id: string, msFromNow: number) => pgsql.session.update({ where: { id }, data: { expiresAt: new Date(Date.now() + msFromNow) } });
 const remainingMs = async (id: string) => (await pgsql.session.findUniqueOrThrow({ where: { id } })).expiresAt.getTime() - Date.now();
+
+describe("session IP address", () => {
+  const CLIENT = "203.0.113.7";
+  const EDGE = "198.51.100.1";
+
+  test("login stores the Cloudflare visitor address, not the proxy, and the list returns it", async () => {
+    const { cookie, session } = await login({ "CF-Connecting-IP": CLIENT, "X-Forwarded-For": EDGE });
+
+    expect(session.ipAddress).toBe(CLIENT);
+    const res = await app.request("/auth/sessions", { headers: { Cookie: cookie } });
+    const { data } = (await res.json()) as { data: { id: string; ipAddress: string | null }[] };
+    expect(data.find((s) => s.id === session.id)?.ipAddress).toBe(CLIENT);
+  });
+
+  test("without Cloudflare the first X-Forwarded-For entry is used and junk is ignored", async () => {
+    expect((await login({ "X-Forwarded-For": `${CLIENT}, ${EDGE}` })).session.ipAddress).toBe(CLIENT);
+    expect((await login({ "X-Forwarded-For": "not-an-ip" })).session.ipAddress).toBeNull();
+  });
+
+  test("a session without an address gets one on its next request", async () => {
+    const { cookie, session } = await login();
+    expect(session.ipAddress).toBeNull();
+
+    await app.request("/auth/me", { headers: { Cookie: cookie, "CF-Connecting-IP": CLIENT } });
+
+    expect((await pgsql.session.findUniqueOrThrow({ where: { id: session.id } })).ipAddress).toBe(CLIENT);
+  });
+});
 
 describe("sliding session", () => {
   test("login stores a 7-day session in a persistent, http-only cookie", async () => {

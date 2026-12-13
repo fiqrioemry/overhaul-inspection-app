@@ -146,6 +146,7 @@ export const authSchemas = {
       id: { type: "string", example: "cuid_session_123" },
       userId: { type: "string", example: "cuid123abc" },
       userAgent: { type: "string", example: "Mozilla/5.0 ..." },
+      ipAddress: { type: "string", nullable: true, example: "203.0.113.7" },
       expiresAt: { type: "string", format: "date-time" },
       loginAt: { type: "string", format: "date-time" },
     },

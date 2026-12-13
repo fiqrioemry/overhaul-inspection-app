@@ -3,6 +3,7 @@ import { redisConfig } from "@/config/env";
 import { authLimit } from "@/config/constant/auth.constant";
 import { generateSessionToken, setSessionToken } from "@/utils/jwt";
 import { SessionRepository } from "@/modules/sessions/sessions.repository";
+import { getClientIp } from "@/utils/client-ip";
 
 export class SessionService {
   // The DB row, the JWT and the cookie all live for SESSION_EXPIRES_IN (7 days).
@@ -20,7 +21,7 @@ export class SessionService {
   /** Restarts the full session lifetime: new DB expiry, new JWT, new cookie. */
   static async renew(c: Context, sessionId: string, userId: string): Promise<{ token: string; expiredAt: Date }> {
     const expiredAt = this.newExpiry();
-    await SessionRepository.updateExpiry(sessionId, expiredAt);
+    await SessionRepository.updateExpiry(sessionId, expiredAt, getClientIp(c));
 
     const token = await generateSessionToken({ sub: userId, sid: sessionId });
     setSessionToken(c, token);

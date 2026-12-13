@@ -2,6 +2,7 @@ type sessionResponse = {
   id: string;
   userId: string;
   userAgent: string | null;
+  ipAddress: string | null;
   expiresAt: Date;
   loginAt: Date;
 };
@@ -11,6 +12,7 @@ type createSessionData = {
   userId: string;
   token: string;
   userAgent: string;
+  ipAddress: string | null;
   expiresAt: Date;
 };
 

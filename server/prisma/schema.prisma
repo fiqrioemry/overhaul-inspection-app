@@ -258,6 +258,7 @@ model Session {
   userId    String   @map("user_id")
   token     String   @unique
   userAgent String?  @map("user_agent")
+  ipAddress String?  @map("ip_address")
   createdAt DateTime @default(now()) @map("created_at")
   expiresAt DateTime @map("expires_at")
 

@@ -3,6 +3,7 @@ import { getCookie } from "hono/cookie";
 import { redisConfig } from "@/config/env";
 import { RoleEnum } from "generated/prisma";
 import { verifySessionToken } from "@/utils/jwt";
+import { getClientIp } from "@/utils/client-ip";
 import { HTTPException } from "hono/http-exception";
 import { getPermissionsForRole } from "@/config/constant/permission.constant";
 import { SessionRepository } from "@/modules/sessions/sessions.repository";
@@ -49,8 +50,10 @@ export async function protect(c: Context, next: () => Promise<void>) {
 
   // Sliding expiry: using the app before the session runs out starts a new full lifetime.
   // Done before next() so that a logout handler's cookie removal comes after this cookie.
+  // The renewal also records the address the session is used from; one that has none yet
+  // (logged in before the column existed) is renewed right away.
   let expiresAt = session.expiresAt;
-  if (SessionService.isDueForRenewal(expiresAt)) {
+  if (SessionService.isDueForRenewal(expiresAt) || (!session.ipAddress && getClientIp(c))) {
     ({ expiredAt: expiresAt } = await SessionService.renew(c, session.id, session.userId));
   }
 

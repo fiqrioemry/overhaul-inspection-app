@@ -18,6 +18,7 @@ import { loginResponse, userResponse, verificationType } from "@/modules/users/u
 import { authErrorCode, authErrorMessage, authLimit } from "@/config/constant/auth.constant";
 import { buildTOTPUri, generateBackupCodes, generateTOTPSecret, verifyTOTP } from "@/utils/totp";
 import { generateRandomAvatarURL, generateRandomToken } from "@/utils/generator";
+import { getClientIp } from "@/utils/client-ip";
 import { getPermissionsForRole } from "@/config/constant/permission.constant";
 import { mailConfig, databaseConfig, OAuthProviderKey, getOAuthProvider } from "@/config/env";
 import { NotificationChannel, NotificationStatus, NotificationType, OAuthProvider, Prisma } from "generated/prisma/edge";
@@ -84,6 +85,7 @@ export class AuthService {
       userId: user.id,
       token: hashedToken,
       userAgent: agent,
+      ipAddress: getClientIp(c),
       expiresAt: SessionService.newExpiry(),
     };
 
@@ -266,6 +268,7 @@ export class AuthService {
       id: session.id,
       userId: session.userId,
       userAgent: session.userAgent,
+      ipAddress: session.ipAddress,
       expiresAt: session.expiresAt,
       loginAt: session.createdAt,
     }));

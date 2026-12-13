@@ -10,6 +10,7 @@ export class SessionRepository {
         id: true,
         userId: true,
         userAgent: true,
+        ipAddress: true,
         expiresAt: true,
         createdAt: true,
         user: {
@@ -32,6 +33,7 @@ export class SessionRepository {
         userId: sessions.userId,
         token: sessions.token,
         userAgent: sessions.userAgent,
+        ipAddress: sessions.ipAddress,
         expiresAt: sessions.expiresAt,
       },
     });
@@ -40,10 +42,11 @@ export class SessionRepository {
   }
 
   // updateMany: a session revoked while this request was running must not turn into an error.
-  static async updateExpiry(sessionId: string, expiresAt: Date): Promise<void> {
+  // A null ipAddress (not determinable for this request) keeps the stored one.
+  static async updateExpiry(sessionId: string, expiresAt: Date, ipAddress: string | null): Promise<void> {
     await database.session.updateMany({
       where: { id: sessionId },
-      data: { expiresAt },
+      data: { expiresAt, ipAddress: ipAddress ?? undefined },
     });
   }
 
@@ -75,6 +78,7 @@ export class SessionRepository {
         id: true,
         userId: true,
         userAgent: true,
+        ipAddress: true,
         expiresAt: true,
         createdAt: true,
       },

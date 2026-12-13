@@ -15,8 +15,9 @@ app.notFound(notFoundHandler);
 const server = Bun.serve({
   port: Number(databaseConfig.PORT) || 5001,
 
-  fetch(req) {
-    return app.fetch(req);
+  fetch(req, server) {
+    // `server` lets getConnInfo() read the socket address (see utils/client-ip.ts).
+    return app.fetch(req, { server });
   },
 });
 
