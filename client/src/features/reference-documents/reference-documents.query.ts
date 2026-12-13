@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   listReferenceDocuments,
-  getAllReferenceDocuments,
   createReferenceDocument,
   updateReferenceDocument,
   deleteReferenceDocument,
@@ -13,7 +12,6 @@ import type { ListReferenceDocumentsParams, CreateReferenceDocumentPayload, Upda
 export const REFERENCE_DOCUMENT_KEYS = {
   all: ["reference-documents"] as const,
   list: (params: ListReferenceDocumentsParams) => ["reference-documents", "list", params] as const,
-  allList: ["reference-documents", "all"] as const,
 };
 
 export function useReferenceDocuments(params: ListReferenceDocumentsParams) {
@@ -21,14 +19,6 @@ export function useReferenceDocuments(params: ListReferenceDocumentsParams) {
     queryKey: REFERENCE_DOCUMENT_KEYS.list(params),
     queryFn: () => listReferenceDocuments(params),
     staleTime: 1000 * 30,
-  });
-}
-
-export function useAllReferenceDocuments() {
-  return useQuery({
-    queryKey: REFERENCE_DOCUMENT_KEYS.allList,
-    queryFn: () => getAllReferenceDocuments(),
-    staleTime: 1000 * 60 * 5,
   });
 }
 

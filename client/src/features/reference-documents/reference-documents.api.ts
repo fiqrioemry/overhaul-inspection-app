@@ -3,41 +3,45 @@ import api from "@/lib/axios";
 import type { PaginatedResponse } from "@/types/pagination.type";
 import type { ResponseSuccess, ResponseList, ResponseOK } from "@/types/response.type";
 
+export interface ReferenceDocumentFile {
+  id: string;
+  url: string;
+  mimeType: string | null;
+  size: number;
+  /** The name the file had when it was uploaded. */
+  originalName: string | null;
+}
+
 export interface ReferenceDocument {
   id: string;
-  code: string;
-  title: string;
-  documentType: string;
-  revision: string | null;
-  issuer: string | null;
-  status: string;
+  name: string;
+  /** Null only for documents that predate the upload flow. */
+  file: ReferenceDocumentFile | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ListReferenceDocumentsParams {
   page?: number;
   limit?: number;
   search?: string;
-  status?: string;
-  documentType?: string;
 }
 
 export interface CreateReferenceDocumentPayload {
-  code: string;
-  title: string;
-  documentType: string;
-  revision?: string;
-  issuer?: string;
-  status?: string;
+  name: string;
+  file: File;
 }
 
 export interface UpdateReferenceDocumentPayload {
-  code?: string;
-  title?: string;
-  documentType?: string;
-  revision?: string;
-  issuer?: string;
-  status?: string;
+  name?: string;
+  file?: File;
+}
+
+function toFormData(data: { name?: string; file?: File }): FormData {
+  const formData = new FormData();
+  if (data.name !== undefined) formData.append("name", data.name);
+  if (data.file) formData.append("file", data.file);
+  return formData;
 }
 
 export async function listReferenceDocuments(params: ListReferenceDocumentsParams): Promise<PaginatedResponse<ReferenceDocument>> {
@@ -45,26 +49,13 @@ export async function listReferenceDocuments(params: ListReferenceDocumentsParam
   return { items: res.data.data, meta: res.data.meta };
 }
 
-export async function getAllReferenceDocuments(): Promise<ReferenceDocument[]> {
-  const PAGE_SIZE = 100;
-  let page = 1;
-  const collected: ReferenceDocument[] = [];
-  while (true) {
-    const res = await api.get<ResponseList<ReferenceDocument>>("/reference-documents", { params: { limit: PAGE_SIZE, page } });
-    collected.push(...res.data.data);
-    if (collected.length >= res.data.meta.total) break;
-    page++;
-  }
-  return collected;
-}
-
 export async function createReferenceDocument(data: CreateReferenceDocumentPayload): Promise<ReferenceDocument> {
-  const res = await api.post<ResponseSuccess<ReferenceDocument>>("/reference-documents", data);
+  const res = await api.post<ResponseSuccess<ReferenceDocument>>("/reference-documents", toFormData(data));
   return res.data.data!;
 }
 
 export async function updateReferenceDocument(id: string, data: UpdateReferenceDocumentPayload): Promise<ReferenceDocument> {
-  const res = await api.patch<ResponseSuccess<ReferenceDocument>>(`/reference-documents/${id}`, data);
+  const res = await api.patch<ResponseSuccess<ReferenceDocument>>(`/reference-documents/${id}`, toFormData(data));
   return res.data.data!;
 }
 

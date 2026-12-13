@@ -1,21 +1,15 @@
 // src/features/tanks/components/TankDocumentRow.tsx
 import { useState } from "react";
 import { format } from "date-fns";
-import { Check, FileSpreadsheet, FileText, ImageIcon, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { Check, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import FileTypeIcon from "@/components/common/FileTypeIcon";
 import { formatFileSize } from "@/utils/formatChat";
 import { useRenameTankDocument, useDeleteTankDocument } from "../tanks.query";
-import { splitFileName } from "../tank-documents.utils";
+import { splitFileName } from "@/utils/fileName";
 import type { TankAttachment } from "../tanks.api";
-
-function TypeIcon({ mimeType }: { mimeType: string | null }) {
-  const type = mimeType ?? "";
-  if (type.startsWith("image/")) return <ImageIcon className="size-4 shrink-0 text-blue-500" aria-hidden />;
-  if (type.includes("spreadsheet") || type.includes("excel")) return <FileSpreadsheet className="size-4 shrink-0 text-green-600" aria-hidden />;
-  return <FileText className="size-4 shrink-0 text-red-500" aria-hidden />;
-}
 
 interface TankDocumentRowProps {
   tankId: string;
@@ -55,7 +49,7 @@ export default function TankDocumentRow({ tankId, document, canEdit }: TankDocum
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-      <TypeIcon mimeType={document.mimeType} />
+      <FileTypeIcon mimeType={document.mimeType} />
 
       {editing ? (
         <form

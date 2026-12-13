@@ -1,11 +1,10 @@
 // src/features/acceptance-criteria/components/AcceptanceCriteriaFormDialog.tsx
 import { useEffect } from "react";
-import { useForm, useWatch, Controller } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import ShortTextField from "@/components/fields/ShortTextField";
 import LongTextField from "@/components/fields/LongTextField";
 import SelectField from "@/components/fields/SelectField";
@@ -19,7 +18,6 @@ import {
 } from "@/schemas/acceptance-criteria.schema";
 import type { CreateAcceptanceCriteriaFormValues, UpdateAcceptanceCriteriaFormValues } from "@/schemas/acceptance-criteria.schema";
 import { useCreateAcceptanceCriteria, useUpdateAcceptanceCriteria } from "@/features/acceptance-criteria/acceptance-criteria.query";
-import { useAllReferenceDocuments } from "@/features/reference-documents/reference-documents.query";
 import type { AcceptanceCriteria } from "@/features/acceptance-criteria/acceptance-criteria.api";
 
 interface AcceptanceCriteriaFormDialogProps {
@@ -36,7 +34,6 @@ const CREATE_DEFAULT: CreateAcceptanceCriteriaFormValues = {
   isCountable: false,
   isRequired: true,
   status: "ACTIVE",
-  referenceDocumentIds: [],
 };
 
 const EDIT_DEFAULT: UpdateAcceptanceCriteriaFormValues = {
@@ -53,7 +50,6 @@ export default function AcceptanceCriteriaFormDialog({ open, onOpenChange, crite
   const isEdit = Boolean(criteria);
   const createMutation = useCreateAcceptanceCriteria();
   const updateMutation = useUpdateAcceptanceCriteria();
-  const { data: allDocs } = useAllReferenceDocuments();
 
   const createForm = useForm<CreateAcceptanceCriteriaFormValues>({
     resolver: zodResolver(createAcceptanceCriteriaSchema),
@@ -67,7 +63,6 @@ export default function AcceptanceCriteriaFormDialog({ open, onOpenChange, crite
 
   const form = isEdit ? editForm : createForm;
   // Cast to the looser partial type so all shared field components type-check cleanly.
-  // The referenceDocumentIds field uses createForm.control directly, so this cast is safe.
   const control = form.control as Control<UpdateAcceptanceCriteriaFormValues>;
   const acceptanceType = useWatch({ control, name: "acceptanceType" });
 
@@ -147,51 +142,6 @@ export default function AcceptanceCriteriaFormDialog({ open, onOpenChange, crite
             <SwitchField control={control} name="isRequired" label="Required" description="Must be checked on every inspection" />
             <SwitchField control={control} name="isCountable" label="Countable" description="Count instances found" />
           </div>
-
-          {!isEdit && (
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                Reference Documents <span className="text-destructive">*</span>
-              </label>
-              <Controller
-                control={createForm.control}
-                name="referenceDocumentIds"
-                render={({ field, fieldState }) => (
-                  <>
-                    <div className="rounded-md border max-h-44 overflow-y-auto divide-y">
-                      {(allDocs ?? []).length === 0 && (
-                        <p className="px-3 py-2 text-sm text-muted-foreground italic">No reference documents available.</p>
-                      )}
-                      {(allDocs ?? []).map((doc) => {
-                        const checked = field.value.includes(doc.id);
-                        return (
-                          <label key={doc.id} className="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer hover:bg-muted/30">
-                            <input
-                              type="checkbox"
-                              className="accent-primary"
-                              checked={checked}
-                              onChange={(e) => {
-                                field.onChange(
-                                  e.target.checked
-                                    ? [...field.value, doc.id]
-                                    : field.value.filter((id) => id !== doc.id),
-                                );
-                              }}
-                            />
-                            <Badge variant="outline" className="font-mono text-xs shrink-0">{doc.code}</Badge>
-                            <span className="text-muted-foreground truncate">{doc.title}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                    {fieldState.error && (
-                      <p className="text-xs text-destructive">{fieldState.error.message}</p>
-                    )}
-                  </>
-                )}
-              />
-            </div>
-          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>Cancel</Button>

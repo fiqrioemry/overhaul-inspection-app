@@ -5,11 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import ShortTextField from "@/components/fields/ShortTextField";
-import SelectField from "@/components/fields/SelectField";
-import { createReferenceDocumentSchema, DOCUMENT_TYPE_OPTIONS, REFERENCE_DOCUMENT_STATUS_OPTIONS } from "@/schemas/reference-documents.schema";
-import type { CreateReferenceDocumentFormValues } from "@/schemas/reference-documents.schema";
+import DocumentFileField from "@/components/fields/DocumentFileField";
+import { referenceDocumentFormSchema } from "@/schemas/reference-documents.schema";
+import type { ReferenceDocumentFormValues } from "@/schemas/reference-documents.schema";
 import { useCreateReferenceDocument, useUpdateReferenceDocument } from "@/features/reference-documents/reference-documents.query";
 import type { ReferenceDocument } from "@/features/reference-documents/reference-documents.api";
+import { splitFileName } from "@/utils/fileName";
 
 interface ReferenceDocumentFormDialogProps {
   open: boolean;
@@ -17,63 +18,61 @@ interface ReferenceDocumentFormDialogProps {
   document?: ReferenceDocument;
 }
 
-const DEFAULT_VALUES: CreateReferenceDocumentFormValues = {
-  code: "",
-  title: "",
-  documentType: "STANDARD",
-  revision: "",
-  issuer: "",
-  status: "ACTIVE",
-};
+const DEFAULT_VALUES: ReferenceDocumentFormValues = { name: "", file: undefined };
 
+// Add or edit a reference document: just a name and a file. Editing can rename it, replace the
+// file, or both.
 export default function ReferenceDocumentFormDialog({ open, onOpenChange, document }: ReferenceDocumentFormDialogProps) {
   const isEdit = Boolean(document);
   const createMutation = useCreateReferenceDocument();
   const updateMutation = useUpdateReferenceDocument();
 
-  const form = useForm<CreateReferenceDocumentFormValues>({
-    resolver: zodResolver(createReferenceDocumentSchema),
+  const form = useForm<ReferenceDocumentFormValues>({
+    resolver: zodResolver(referenceDocumentFormSchema),
     defaultValues: DEFAULT_VALUES,
   });
 
   useEffect(() => {
-    if (document && isEdit) {
-      form.reset({
-        code: document.code,
-        title: document.title,
-        documentType: document.documentType as CreateReferenceDocumentFormValues["documentType"],
-        revision: document.revision ?? "",
-        issuer: document.issuer ?? "",
-        status: document.status as CreateReferenceDocumentFormValues["status"],
-      });
-    } else {
-      form.reset(DEFAULT_VALUES);
-    }
-  }, [document, open]);
+    if (open) form.reset(document ? { name: document.name, file: undefined } : DEFAULT_VALUES);
+  }, [document, open, form]);
 
-  function onSubmit(values: CreateReferenceDocumentFormValues) {
-    if (isEdit && document) {
-      updateMutation.mutate({ id: document.id, data: values }, { onSuccess: () => onOpenChange(false) });
-    } else {
-      createMutation.mutate(values, { onSuccess: () => onOpenChange(false) });
+  // Adding needs a file; report it together with any other invalid field.
+  function onInvalid(errors: object) {
+    if (!isEdit && !("file" in errors) && !form.getValues("file")) form.setError("file", { message: "File is required" });
+  }
+
+  function onSubmit(values: ReferenceDocumentFormValues) {
+    if (document) {
+      updateMutation.mutate(
+        { id: document.id, data: { name: values.name !== document.name ? values.name : undefined, file: values.file } },
+        { onSuccess: () => onOpenChange(false) },
+      );
+      return;
     }
+    if (!values.file) {
+      form.setError("file", { message: "File is required" });
+      return;
+    }
+    createMutation.mutate({ name: values.name, file: values.file }, { onSuccess: () => onOpenChange(false) });
+  }
+
+  // Picking a file with the name still empty names the document after it ("api-650.pdf" -> "api-650").
+  function prefillName(file: File) {
+    if (!form.getValues("name").trim()) form.setValue("name", splitFileName(file.name).base, { shouldValidate: true });
   }
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const current = document?.file ? { name: document.file.originalName ?? document.name, mimeType: document.file.mimeType, size: document.file.size } : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4 p-6">
+      <DialogContent fit className="sm:w-[min(95vw,32rem)] xl:w-[min(95vw,32rem)]">
+        <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="flex flex-col gap-4 p-6 overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{isEdit ? "Edit Reference Document" : "Add Reference Document"}</DialogTitle>
           </DialogHeader>
-          <ShortTextField control={form.control} name="code" label="Code" placeholder="e.g. ISO-9001" />
-          <ShortTextField control={form.control} name="title" label="Title" placeholder="Document title" />
-          <SelectField control={form.control} name="documentType" label="Document Type" options={DOCUMENT_TYPE_OPTIONS} />
-          <ShortTextField control={form.control} name="revision" label="Revision" placeholder="e.g. Rev 2" />
-          <ShortTextField control={form.control} name="issuer" label="Issuer" placeholder="Issuing organization" />
-          <SelectField control={form.control} name="status" label="Status" options={REFERENCE_DOCUMENT_STATUS_OPTIONS} />
+          <ShortTextField control={form.control} name="name" label="Name" placeholder="e.g. API 650 — Welded Tanks for Oil Storage" maxLength={200} />
+          <DocumentFileField control={form.control} name="file" label="File" onSelect={prefillName} current={current} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
               Cancel

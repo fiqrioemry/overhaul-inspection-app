@@ -3,19 +3,6 @@ import api from "@/lib/axios";
 import type { PaginatedResponse } from "@/types/pagination.type";
 import type { ResponseSuccess, ResponseList, ResponseOK } from "@/types/response.type";
 
-export interface CriteriaReference {
-  id: string;
-  criteriaId: string;
-  referenceDocumentId: string;
-  clause: string | null;
-  referenceDocument: { id: string; code: string; title: string };
-}
-
-export interface CriteriaRefSummary {
-  id: string;
-  referenceDocument: { id: string; code: string; title: string };
-}
-
 export interface AcceptanceCriteria {
   id: string;
   code: string;
@@ -34,7 +21,6 @@ export interface AcceptanceCriteria {
   severity: string | null;
   status: string;
   createdAt: string;
-  criteriaRefs: CriteriaRefSummary[];
 }
 
 export interface ListAcceptanceCriteriaParams {
@@ -60,15 +46,9 @@ export interface CreateAcceptanceCriteriaPayload {
   isRequired?: boolean;
   severity?: string;
   status?: string;
-  referenceDocumentIds: string[];
 }
 
 export interface UpdateAcceptanceCriteriaPayload extends Partial<CreateAcceptanceCriteriaPayload> {}
-
-export interface AddCriteriaReferencePayload {
-  referenceDocumentId: string;
-  clause?: string;
-}
 
 export async function listAcceptanceCriteria(params: ListAcceptanceCriteriaParams): Promise<PaginatedResponse<AcceptanceCriteria>> {
   const res = await api.get<ResponseList<AcceptanceCriteria>>("/acceptance-criteria", { params });
@@ -105,20 +85,5 @@ export async function updateAcceptanceCriteria(id: string, data: UpdateAcceptanc
 
 export async function deleteAcceptanceCriteria(id: string): Promise<ResponseOK> {
   const res = await api.delete<ResponseOK>(`/acceptance-criteria/${id}`);
-  return res.data;
-}
-
-export async function addCriteriaReference(criteriaId: string, data: AddCriteriaReferencePayload): Promise<CriteriaReference> {
-  const res = await api.post<ResponseSuccess<CriteriaReference>>(`/acceptance-criteria/${criteriaId}/references`, data);
-  return res.data.data!;
-}
-
-export async function getCriteriaReferences(criteriaId: string): Promise<CriteriaReference[]> {
-  const res = await api.get<ResponseSuccess<CriteriaReference[]>>(`/acceptance-criteria/${criteriaId}/references`);
-  return res.data.data!;
-}
-
-export async function deleteCriteriaReference(criteriaId: string, refId: string): Promise<ResponseOK> {
-  const res = await api.delete<ResponseOK>(`/acceptance-criteria/${criteriaId}/references/${refId}`);
   return res.data;
 }
