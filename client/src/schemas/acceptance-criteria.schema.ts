@@ -41,18 +41,9 @@ const criteriaBaseSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE"]),
 });
 
-export const createAcceptanceCriteriaSchema = criteriaBaseSchema.extend({
-  referenceDocumentIds: z.array(z.string()).min(1, "At least one reference document is required"),
-});
+export const createAcceptanceCriteriaSchema = criteriaBaseSchema;
 
 export type CreateAcceptanceCriteriaFormValues = z.infer<typeof createAcceptanceCriteriaSchema>;
 
 export const updateAcceptanceCriteriaSchema = criteriaBaseSchema.partial();
 export type UpdateAcceptanceCriteriaFormValues = z.infer<typeof updateAcceptanceCriteriaSchema>;
-
-export const addCriteriaReferenceSchema = z.object({
-  referenceDocumentId: z.string().min(1, "Reference document is required"),
-  clause: z.string().optional(),
-});
-
-export type AddCriteriaReferenceFormValues = z.infer<typeof addCriteriaReferenceSchema>;

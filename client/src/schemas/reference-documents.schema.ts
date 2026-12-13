@@ -1,32 +1,11 @@
 // src/schemas/reference-documents.schema.ts
 import { z } from "zod";
 
-export const DOCUMENT_TYPE_OPTIONS = [
-  { label: "Standard", value: "STANDARD" },
-  { label: "Specification", value: "SPECIFICATION" },
-  { label: "Procedure", value: "PROCEDURE" },
-  { label: "Drawing", value: "DRAWING" },
-  { label: "Regulation", value: "REGULATION" },
-  { label: "Other", value: "OTHER" },
-];
-
-export const REFERENCE_DOCUMENT_STATUS_OPTIONS = [
-  { label: "Active", value: "ACTIVE" },
-  { label: "Inactive", value: "INACTIVE" },
-];
-
-export const createReferenceDocumentSchema = z.object({
-  code: z.string().min(1, "Code is required"),
-  title: z.string().min(1, "Title is required"),
-  documentType: z.enum(["STANDARD", "SPECIFICATION", "PROCEDURE", "DRAWING", "REGULATION", "OTHER"], {
-    error: "Document type is required",
-  }),
-  revision: z.string().optional(),
-  issuer: z.string().optional(),
-  status: z.enum(["ACTIVE", "INACTIVE"]),
+// A reference document is a name and one file. The file is required when adding (checked on
+// submit) and optional when editing, where it replaces the current one.
+export const referenceDocumentFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(200, "Name is too long (max 200 characters)"),
+  file: z.instanceof(File).optional(),
 });
 
-export type CreateReferenceDocumentFormValues = z.infer<typeof createReferenceDocumentSchema>;
-
-export const updateReferenceDocumentSchema = createReferenceDocumentSchema.partial();
-export type UpdateReferenceDocumentFormValues = z.infer<typeof updateReferenceDocumentSchema>;
+export type ReferenceDocumentFormValues = z.infer<typeof referenceDocumentFormSchema>;
