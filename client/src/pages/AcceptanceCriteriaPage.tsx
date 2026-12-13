@@ -148,7 +148,6 @@ export default function AcceptanceCriteriaPage() {
                     <th className="px-4 py-3 text-left font-medium">Type</th>
                     <th className="px-4 py-3 text-left font-medium">Required</th>
                     <th className="px-4 py-3 text-left font-medium">Status</th>
-                    <th className="px-4 py-3 text-left font-medium">Refs</th>
                     <th className="px-4 py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -172,19 +171,6 @@ export default function AcceptanceCriteriaPage() {
                         <td className="px-4 py-3">
                           <StatusBadge status={criteria.status} />
                         </td>
-                        <td className="px-4 py-3">
-                          {(criteria.criteriaRefs?.length ?? 0) === 0 ? (
-                            <span className="text-xs font-medium text-destructive">None</span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {criteria.criteriaRefs?.map((ref) => (
-                                <Badge key={ref.id} variant="outline" className="text-xs font-mono">
-                                  {ref.referenceDocument.code}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">
                             <PermissionGate permission={PERMISSIONS.ACCEPTANCE_CRITERIA_UPDATE}>
@@ -202,7 +188,7 @@ export default function AcceptanceCriteriaPage() {
                       </tr>
                       {expandedId === criteria.id && (
                         <tr key={`${criteria.id}-detail`}>
-                          <td colSpan={8} className="bg-muted/10 px-8 py-4">
+                          <td colSpan={7} className="bg-muted/10 px-8 py-4">
                             <CriteriaDetailPanel criteria={criteria} />
                           </td>
                         </tr>
