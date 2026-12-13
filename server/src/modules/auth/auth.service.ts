@@ -3,14 +3,14 @@ import { Context } from "hono";
 import { cache } from "@/utils/cache";
 import { pgsql } from "@/lib/database";
 import { pgsql as db } from "@/lib/database";
-import { generateSessionToken } from "@/utils/jwt";
+import { clearSessionToken, generateSessionToken, setSessionToken } from "@/utils/jwt";
 import { RoleEnum } from "generated/prisma";
 import { HTTPException } from "hono/http-exception";
 import { sendVerificationLink } from "@/utils/mailer";
-import { deleteCookie, setCookie } from "hono/cookie";
 import { userAction } from "@/config/constant/user.constant";
 import { UserRepository } from "@/modules/users/user.repository";
 import { sessionResponse } from "@/modules/sessions/sessions.types";
+import { SessionService } from "@/modules/sessions/sessions.service";
 import { hashPassword, hashToken, verifyPassword } from "@/utils/hash";
 import { SessionRepository } from "@/modules/sessions/sessions.repository";
 import { NotificationRepository } from "@/modules/notifications/notification.repository";
@@ -19,7 +19,7 @@ import { authErrorCode, authErrorMessage, authLimit } from "@/config/constant/au
 import { buildTOTPUri, generateBackupCodes, generateTOTPSecret, verifyTOTP } from "@/utils/totp";
 import { generateRandomAvatarURL, generateRandomToken } from "@/utils/generator";
 import { getPermissionsForRole } from "@/config/constant/permission.constant";
-import { mailConfig, redisConfig, databaseConfig, OAuthProviderKey, getOAuthProvider } from "@/config/env";
+import { mailConfig, databaseConfig, OAuthProviderKey, getOAuthProvider } from "@/config/env";
 import { NotificationChannel, NotificationStatus, NotificationType, OAuthProvider, Prisma } from "generated/prisma/edge";
 import { ChangePasswordRequest, LoginRequest, ResetPasswordRequest, SetPasswordRequest } from "@/modules/auth/auth.schema";
 
@@ -84,7 +84,7 @@ export class AuthService {
       userId: user.id,
       token: hashedToken,
       userAgent: agent,
-      expiresAt: new Date(Date.now() + authLimit.SESSION_TOKEN_EXP),
+      expiresAt: SessionService.newExpiry(),
     };
 
     const newSession = await db.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -95,7 +95,7 @@ export class AuthService {
     });
 
     const sessionToken = await generateSessionToken({ sub: user.id, sid: newSession.id });
-    setCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, sessionToken);
+    setSessionToken(c, sessionToken);
 
     return {
       token: sessionToken,
@@ -105,17 +105,7 @@ export class AuthService {
   }
 
   static async refreshToken(c: Context, sessionId: string, userId: string): Promise<{ token: string; expiredAt: Date }> {
-    const newExpiry = new Date(Date.now() + authLimit.SESSION_TOKEN_EXP);
-
-    await db.session.update({
-      where: { id: sessionId },
-      data: { expiresAt: newExpiry },
-    });
-
-    const sessionToken = await generateSessionToken({ sub: userId, sid: sessionId });
-    setCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, sessionToken);
-
-    return { token: sessionToken, expiredAt: newExpiry };
+    return SessionService.renew(c, sessionId, userId);
   }
 
   static async setup2FA(userId: string): Promise<{ otpauthUrl: string; secret: string }> {
@@ -260,13 +250,13 @@ export class AuthService {
   }
 
   static async logout(c: Context, sessionId: string): Promise<void> {
-    deleteCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT);
+    clearSessionToken(c);
     await SessionRepository.deleteSessionBySessionId(sessionId);
   }
 
   static async logoutAll(c: Context, userId: string): Promise<void> {
     await SessionRepository.deleteSessionsByUserId(userId);
-    deleteCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT);
+    clearSessionToken(c);
   }
 
   static async getSessions(c: Context, userId: string): Promise<sessionResponse[]> {
@@ -312,7 +302,7 @@ export class AuthService {
 
     await UserRepository.updatePassword(userId, hashedPassword);
     await SessionRepository.deleteSessionsByUserId(userId);
-    deleteCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT);
+    clearSessionToken(c);
   }
 
   static async setPassword(c: Context, userId: string, request: SetPasswordRequest): Promise<void> {

@@ -39,6 +39,14 @@ export class SessionRepository {
     return { id: session.id };
   }
 
+  // updateMany: a session revoked while this request was running must not turn into an error.
+  static async updateExpiry(sessionId: string, expiresAt: Date): Promise<void> {
+    await database.session.updateMany({
+      where: { id: sessionId },
+      data: { expiresAt },
+    });
+  }
+
   static async findSessionByToken(token: string) {
     return await database.session.findUnique({
       where: { token },

@@ -85,7 +85,9 @@ const authLimit = {
   VERIFY_EMAIL_EXP: 60 * 60 * 1000,
   RESET_PASSWORD_EXP: 60 * 60 * 1000,
   FORGOT_PASSWORD_EXP: 60 * 60 * 1000,
-  SESSION_TOKEN_EXP: 24 * 60 * 60 * 1000, // 24 hours
+  // Sliding session: how often (seconds) an active session gets its expiry pushed forward.
+  // The lifetime itself is SESSION_EXPIRES_IN, see config/env.ts.
+  SESSION_RENEW_INTERVAL: 60 * 60,
 
   LOGIN: {
     limit: 5, // limit each IP to 5 login requests per windowSec

@@ -3,7 +3,6 @@ import { sign } from "hono/jwt";
 import { verify } from "hono/jwt";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { redisConfig, databaseConfig } from "@/config/env";
-import { authLimit } from "@/config/constant/auth.constant";
 
 // types/jwt.ts
 export type SessionTokenPayload = {
@@ -34,22 +33,20 @@ export async function verifySessionToken(token: string): Promise<SessionTokenPay
   }
 }
 
-export function setSessionToken(c: Context, token: string) {
-  setCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, token, {
+function sessionCookieOptions() {
+  return {
     path: "/",
-    secure: databaseConfig.MODE ? true : false,
     httpOnly: true,
-    maxAge: authLimit.SESSION_TOKEN_EXP,
-    sameSite: databaseConfig.MODE ? "lax" : "strict",
-  });
+    secure: databaseConfig.MODE === "production",
+    sameSite: "Lax" as const,
+  };
+}
+
+// maxAge keeps the cookie across browser restarts, for as long as the session itself lives.
+export function setSessionToken(c: Context, token: string) {
+  setCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, token, { ...sessionCookieOptions(), maxAge: redisConfig.SESSION_EXP_IN });
 }
 
 export function clearSessionToken(c: Context) {
-  deleteCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, {
-    path: "/",
-    secure: databaseConfig.MODE ? true : false,
-    httpOnly: true,
-    maxAge: authLimit.SESSION_TOKEN_EXP,
-    sameSite: databaseConfig.MODE ? "lax" : "strict",
-  });
+  deleteCookie(c, redisConfig.TOKEN_PREFIX_DEFAULT, sessionCookieOptions());
 }
