@@ -141,10 +141,11 @@ export default function TankDetailPage() {
           </div>
         )}
 
-        {/* Shop Drawing / Welding Map / RT Map. Files uploaded while creating the tank (OTHER) are not listed. */}
-        {TANK_DOCUMENT_CATEGORIES.map(({ category, label }) => (
-          <TankDocumentPanel key={category} tankId={tankId!} category={category} label={label} documents={tank.attachments.filter((a) => a.category === category)} />
-        ))}
+        {/* Shop Drawing / Welding Map / RT Map, overhaul tanks only. Files uploaded while creating the tank (OTHER) are not listed. */}
+        {tank.category === "OVERHAUL" &&
+          TANK_DOCUMENT_CATEGORIES.map(({ category, label }) => (
+            <TankDocumentPanel key={category} tankId={tankId!} category={category} label={label} documents={tank.attachments.filter((a) => a.category === category)} />
+          ))}
       </section>
 
       {/* Last Progress — the tank's latest daily reports, editable in place */}
