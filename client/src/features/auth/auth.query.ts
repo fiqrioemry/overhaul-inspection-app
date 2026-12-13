@@ -18,6 +18,7 @@ import {
   deleteSession,
   revokeAllSessions,
 } from "./auth.api";
+import type { ResponseError } from "@/types/response.type";
 import type { ForgotPasswordFormValues, ResetPasswordFormValues } from "@/schemas/auth.schema";
 import type { UpdateProfilePayload, ChangePasswordPayload } from "./auth.api";
 
@@ -25,6 +26,16 @@ export const AUTH_KEYS = {
   me: ["auth", "me"] as const,
   sessions: ["auth", "sessions"] as const,
 };
+
+// Only a 401/403 from /auth/me means the session is gone. A network error or a 5xx (the API is
+// restarting during a deploy, a proxy answered 502) says nothing about the session, so it must
+// not log the user out.
+export function isAuthRejection(error: unknown): boolean {
+  const status = (error as ResponseError | null | undefined)?.status;
+  return status === 401 || status === 403;
+}
+
+const ME_MAX_RETRIES = 5;
 
 export function useMe() {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -34,13 +45,16 @@ export function useMe() {
     queryKey: AUTH_KEYS.me,
     queryFn: fetchMe,
     staleTime: 1000 * 60 * 5,
-    retry: false,
+    // Keep trying through a short outage (1s, 2s, 4s, 8s, 8s ≈ 23s) while the app shows its
+    // loading screen, instead of bouncing the user to the login page.
+    retry: (failureCount, error) => !isAuthRejection(error) && failureCount < ME_MAX_RETRIES,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
   });
 
   useEffect(() => {
     if (query.isSuccess && query.data) setAuth(query.data);
-    if (query.isError) clearAuth();
-  }, [query.isSuccess, query.isError, query.data]);
+    if (query.isError && isAuthRejection(query.error)) clearAuth();
+  }, [query.isSuccess, query.isError, query.data, query.error]);
 
   return query;
 }

@@ -3,7 +3,21 @@
     "allow": [
       "Bash(cd /home/oemry/project/pantau-inspeksi/client && bun tsc *)",
       "Bash(cd /home/oemry/project/pantau-inspeksi/server && bunx tsc *)",
-      "Bash(cd /home/oemry/project/pantau-inspeksi/server && bun tsc *)"
+      "Bash(cd /home/oemry/project/pantau-inspeksi/server && bun tsc *)",
+      "Bash(node -e ' *)",
+      "Bash(head -30 /tmp/srv.log)",
+      "Read(//tmp/**)",
+      "Bash(awk '{print $NF}')",
+      "Bash(ls src/pages)",
+      "Bash(ls src/hooks)",
+      "Bash(ls src/api src/services src/lib)",
+      "Bash(psql postgres://postgres:mysecurepassword@localhost:5432/overhaul?sslmode=disable -tAc 'SELECT indexname FROM pg_indexes WHERE tablename IN \\('\\\\''tank_processes'\\\\'','\\\\''tanks'\\\\''\\) ORDER BY 1;')",
+      "Bash(psql postgres://postgres:mysecurepassword@localhost:5432/overhaul?sslmode=disable -tAc 'SHOW server_version;')",
+      "Bash(echo \"exit=$?\")",
+      "Bash(\" | head; echo \"=== generator util ===\"; ls src/utils; grep -rn \"export\" src/utils/*.ts 2>/dev/null | grep -i \"generat\\\\|no\\\\b\\\\|code\" | head)",
+      "Bash(grep -i \"generat\\\\|=\\\\|`\" | head; echo \"=== generator util ===\"; ls src/utils; grep -rn \"export\" src/utils/*.ts 2>/dev/null | grep -i \"generat\\\\|no\\\\b\\\\|code\" | head)",
+      "Bash(psql postgres://postgres:mysecurepassword@localhost:5432/overhaul?sslmode=disable -tAc 'SELECT t.tank_no, t.asset_status, COUNT\\(DISTINCT pr.id\\) AS projects, COUNT\\(tp.id\\) AS processes FROM tanks t LEFT JOIN tank_projects pr ON pr.tank_id=t.id LEFT JOIN tank_processes tp ON tp.project_id=pr.id GROUP BY t.tank_no, t.asset_status ORDER BY t.tank_no;')",
+      "Bash(psql postgres://postgres:mysecurepassword@localhost:5432/overhaul?sslmode=disable -tAc 'SELECT project_no, status FROM tank_projects WHERE deleted_at IS NULL AND status IN \\('\\\\''PLANNED'\\\\'','\\\\''IN_PROGRESS'\\\\'','\\\\''ON_HOLD'\\\\''\\) ORDER BY project_no;')"
     ]
   }
 }

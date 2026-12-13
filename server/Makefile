@@ -37,9 +37,9 @@ prod-init:
 	docker compose --env-file=.env.production down
 	docker compose --env-file=.env.production up -d --build
 
-# Update (push berikutnya) — tidak down -v, container tetap jalan
+# Update (push berikutnya) — tanpa `down`: image dibuild dulu sementara container lama masih
+# melayani request, lalu container diganti (downtime hanya beberapa detik, session tetap aman).
 prod-update:
-	docker compose --env-file=.env.production down
 	docker compose --env-file=.env.production up -d --build
 
 prod-down:
