@@ -70,15 +70,6 @@ enum MasterDataStatus {
   ARCHIVED
 }
 
-enum DocumentType {
-  STANDARD
-  PROCEDURE
-  SPECIFICATION
-  WPS
-  ITP
-  PROJECT_PROCEDURE
-}
-
 enum AcceptanceType {
   PASS_FAIL
   NUMERIC_MIN
@@ -343,6 +334,7 @@ model FileStorage {
   tankAttachments              TankAttachment[]
   inspectionRequestAttachments InspectionRequestAttachment[]
   testRecordAttachments        TestRecordAttachment[]
+  referenceDocuments           ReferenceDocument[]
 
   @@index([isUsed, createdAt])
   @@map("file_storages")
@@ -412,24 +404,20 @@ model Company {
 
 // ─── Master Data ──────────────────────────────────────────────────────────────
 
+// A document uploaded for reference (standard, procedure, drawing...): a name and one file.
+// fileStorageId is empty only for rows that predate the upload flow.
 model ReferenceDocument {
-  id           String           @id @default(cuid())
-  code         String           @unique
-  title        String
-  documentType DocumentType     @map("document_type")
-  revision     String?
-  issuer       String?
-  fileUrl      String?          @map("file_url")
-  status       MasterDataStatus @default(DRAFT)
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @updatedAt @map("updated_at")
-  deletedAt    DateTime?        @map("deleted_at")
+  id            String    @id @default(cuid())
+  name          String
+  fileStorageId String?   @map("file_storage_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
 
-  criteriaRefs CriteriaReference[]
+  fileStorage FileStorage? @relation(fields: [fileStorageId], references: [id], onDelete: Restrict)
 
-  @@index([code])
-  @@index([documentType])
-  @@index([status])
+  @@index([name])
+  @@index([fileStorageId])
   @@index([deletedAt])
   @@map("reference_documents")
 }
@@ -454,7 +442,6 @@ model AcceptanceCriteria {
   updatedAt      DateTime         @updatedAt @map("updated_at")
   deletedAt      DateTime?        @map("deleted_at")
 
-  criteriaRefs    CriteriaReference[]
   processCriteria ProcessCriteriaTemplate[]
 
   @@index([code])
@@ -462,24 +449,6 @@ model AcceptanceCriteria {
   @@index([status])
   @@index([deletedAt])
   @@map("acceptance_criteria")
-}
-
-model CriteriaReference {
-  id                  String   @id @default(cuid())
-  criteriaId          String   @map("criteria_id")
-  referenceDocumentId String   @map("reference_document_id")
-  clause              String?
-  page                String?
-  notes               String?
-  createdAt           DateTime @default(now()) @map("created_at")
-
-  criteria          AcceptanceCriteria @relation(fields: [criteriaId], references: [id], onDelete: Cascade)
-  referenceDocument ReferenceDocument  @relation(fields: [referenceDocumentId], references: [id], onDelete: Restrict)
-
-  @@unique([criteriaId, referenceDocumentId])
-  @@index([criteriaId])
-  @@index([referenceDocumentId])
-  @@map("criteria_references")
 }
 
 model ProcessTemplate {

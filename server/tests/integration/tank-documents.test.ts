@@ -8,7 +8,7 @@ import { pgsql } from "@/lib/database";
 import { FileService } from "@/modules/files/file.service";
 import { TankService } from "@/modules/tanks/tank.service";
 import { TankDocumentService } from "@/modules/tanks/tank-document.service";
-import { extensionOf, fitDocumentName, withExtension } from "@/modules/tanks/tank-document.rules";
+import { extensionOf, fitDocumentName, withExtension } from "@/modules/files/document-file.rules";
 import { TankDocumentCategory } from "generated/prisma";
 
 let tankId: string;

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "../generated/prisma";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { RoleEnum, StatusEnum, CompanyType, DocumentType, MasterDataStatus, AcceptanceType, CriteriaSeverity, ProcessType, ProcessStatusEnum, InspectionRequestTypeEnum } from "../generated/prisma";
+import { RoleEnum, StatusEnum, CompanyType, MasterDataStatus, AcceptanceType, CriteriaSeverity, ProcessType, ProcessStatusEnum, InspectionRequestTypeEnum } from "../generated/prisma";
 import { hashPassword } from "../src/utils/hash";
 
 const adapter = new PrismaPg({
@@ -61,51 +61,6 @@ const companyPersonnel = [
   { email: "bayu.ade.wijaya@bki.co.id", name: "Bayu Ade Wijaya", role: RoleEnum.INSPECTOR, position: "Welding Inspector", companyName: "PT Biro Klasifikasi Indonesia" },
 ];
 
-// ─── Batch 2: Reference Documents ────────────────────────────────────────────
-
-const referenceDocs = [
-  {
-    code: "KAK-PTN-001",
-    title: "Kerangka Acuan Kerja – Overhaul Tangki Pertamina Patra Niaga",
-    documentType: DocumentType.SPECIFICATION,
-    issuer: "PT Pertamina Patra Niaga",
-    revision: "Rev.0",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "API-650",
-    title: "API Standard 650 – Welded Tanks for Oil Storage",
-    documentType: DocumentType.STANDARD,
-    issuer: "American Petroleum Institute",
-    revision: "13th Edition",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "ASME-IX",
-    title: "ASME Section IX – Welding, Brazing, and Fusing Qualifications",
-    documentType: DocumentType.STANDARD,
-    issuer: "American Society of Mechanical Engineers",
-    revision: "2023 Edition",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "WPS-TK-001",
-    title: "Welding Procedure Specification – Shell & Bottom Plate Welding",
-    documentType: DocumentType.WPS,
-    issuer: "PT Jasa Karya Teknik",
-    revision: "Rev.2",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "ITP-TK-001",
-    title: "Inspection and Test Plan – Tangki Timbun Overhaul",
-    documentType: DocumentType.ITP,
-    issuer: "PT Biro Klasifikasi Indonesia",
-    revision: "Rev.1",
-    status: MasterDataStatus.ACTIVE,
-  },
-];
-
 // ─── Batch 2: Acceptance Criteria ────────────────────────────────────────────
 
 const acceptanceCriteriaData = [
@@ -118,7 +73,6 @@ const acceptanceCriteriaData = [
     severity: CriteriaSeverity.CRITICAL,
     method: "Visual Inspection",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650", "KAK-PTN-001"],
   },
   {
     code: "AC-VIS-002",
@@ -129,7 +83,6 @@ const acceptanceCriteriaData = [
     severity: CriteriaSeverity.MAJOR,
     method: "Visual Inspection",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650"],
   },
   {
     code: "AC-VIS-003",
@@ -141,7 +94,6 @@ const acceptanceCriteriaData = [
     method: "Visual Inspection",
     tools: "Weld gauge",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650", "KAK-PTN-001"],
   },
   {
     code: "AC-DIM-001",
@@ -156,7 +108,6 @@ const acceptanceCriteriaData = [
     method: "Measurement",
     tools: "Measuring tape",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650", "KAK-PTN-001"],
   },
   {
     code: "AC-DIM-002",
@@ -171,7 +122,6 @@ const acceptanceCriteriaData = [
     method: "Measurement",
     tools: "Measuring tape, feeler gauge",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650"],
   },
   {
     code: "AC-DIM-003",
@@ -186,7 +136,6 @@ const acceptanceCriteriaData = [
     method: "Measurement",
     tools: "Peaking jig, measuring tape",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650"],
   },
   {
     code: "AC-DIM-004",
@@ -201,7 +150,6 @@ const acceptanceCriteriaData = [
     method: "Measurement",
     tools: "Banding jig, measuring tape",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650"],
   },
   {
     code: "AC-DIM-005",
@@ -217,7 +165,6 @@ const acceptanceCriteriaData = [
     method: "Measurement",
     tools: "Weld gauge, feeler gauge",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650", "WPS-TK-001"],
   },
   {
     code: "AC-TST-001",
@@ -229,7 +176,6 @@ const acceptanceCriteriaData = [
     method: "Pneumatic / Hydrostatic test",
     tools: "Pressure gauge, soapy water",
     status: MasterDataStatus.ACTIVE,
-    refCodes: ["API-650", "ITP-TK-001"],
   },
 ];
 
@@ -445,38 +391,14 @@ async function main() {
     console.log(`  ✅ ${user.role}: ${user.name} — ${personnel.position} @ ${personnel.companyName}`);
   }
 
-  // ── Batch 2: Reference Documents ────────────────────────────────────────────
-  console.log("\n📄 Seeding reference documents...");
-  const refDocMap: Record<string, string> = {};
-  for (const doc of referenceDocs) {
-    const { refCodes: _, ...docData } = doc as any;
-    const existing = await prisma.referenceDocument.findUnique({ where: { code: doc.code } });
-    const created = existing ? await prisma.referenceDocument.update({ where: { id: existing.id }, data: { title: doc.title, status: doc.status } }) : await prisma.referenceDocument.create({ data: docData });
-    refDocMap[doc.code] = created.id;
-    console.log(`  ✅ [${created.code}] ${created.title}`);
-  }
-
-  // ── Batch 2: Acceptance Criteria + References ────────────────────────────────
+  // ── Batch 2: Acceptance Criteria ────────────────────────────────
   console.log("\n📋 Seeding acceptance criteria...");
   const criteriaMap: Record<string, string> = {};
   for (const ac of acceptanceCriteriaData) {
-    const { refCodes, ...criteriaData } = ac;
     const existing = await prisma.acceptanceCriteria.findUnique({ where: { code: ac.code } });
-    const created = existing ? await prisma.acceptanceCriteria.update({ where: { id: existing.id }, data: { name: ac.name, status: ac.status } }) : await prisma.acceptanceCriteria.create({ data: criteriaData });
+    const created = existing ? await prisma.acceptanceCriteria.update({ where: { id: existing.id }, data: { name: ac.name, status: ac.status } }) : await prisma.acceptanceCriteria.create({ data: ac });
     criteriaMap[ac.code] = created.id;
 
-    for (const refCode of refCodes) {
-      const refDocId = refDocMap[refCode];
-      if (!refDocId) continue;
-      const existingRef = await prisma.criteriaReference.findUnique({
-        where: { criteriaId_referenceDocumentId: { criteriaId: created.id, referenceDocumentId: refDocId } },
-      });
-      if (!existingRef) {
-        await prisma.criteriaReference.create({
-          data: { criteriaId: created.id, referenceDocumentId: refDocId },
-        });
-      }
-    }
     console.log(`  ✅ [${created.code}] ${created.name}`);
   }
 

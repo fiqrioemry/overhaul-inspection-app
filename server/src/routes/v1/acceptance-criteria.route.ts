@@ -12,9 +12,4 @@ criteria.get("/:id", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_
 criteria.patch("/:id", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_UPDATE), ctrl.updateCriteria);
 criteria.delete("/:id", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_DELETE), ctrl.deleteCriteria);
 
-// Nested reference document linking
-criteria.post("/:id/references", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_UPDATE), ctrl.addReference);
-criteria.get("/:id/references", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_READ), ctrl.listReferences);
-criteria.delete("/:id/references/:referenceId", protect, requirePermission(PERMISSIONS.ACCEPTANCE_CRITERIA_UPDATE), ctrl.removeReference);
-
 export default criteria;
