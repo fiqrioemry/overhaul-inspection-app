@@ -6,6 +6,7 @@ import { verifySessionToken } from "@/utils/jwt";
 import { HTTPException } from "hono/http-exception";
 import { getPermissionsForRole } from "@/config/constant/permission.constant";
 import { SessionRepository } from "@/modules/sessions/sessions.repository";
+import { SessionService } from "@/modules/sessions/sessions.service";
 import { authErrorCode, authErrorMessage } from "@/config/constant/auth.constant";
 
 const sessionRepo = SessionRepository;
@@ -46,6 +47,13 @@ export async function protect(c: Context, next: () => Promise<void>) {
     });
   }
 
+  // Sliding expiry: using the app before the session runs out starts a new full lifetime.
+  // Done before next() so that a logout handler's cookie removal comes after this cookie.
+  let expiresAt = session.expiresAt;
+  if (SessionService.isDueForRenewal(expiresAt)) {
+    ({ expiredAt: expiresAt } = await SessionService.renew(c, session.id, session.userId));
+  }
+
   const permissions = getPermissionsForRole(session.user.role as RoleEnum);
 
   c.set("user", {
@@ -54,7 +62,7 @@ export async function protect(c: Context, next: () => Promise<void>) {
     userId: session.userId,
     role: session.user.role,
     status: session.user.status,
-    expiresAt: session.expiresAt,
+    expiresAt,
     permissions,
   });
 
