@@ -21,7 +21,7 @@ interface TankDocumentPanelProps {
 
 const MAX_SIZE_LABEL = `${TANK_DOCUMENT_MAX_SIZE / (1024 * 1024)} MB`;
 
-// A collapsible list of one document kind (Shop Drawing, Welding Map, RT Map), shaped like the
+// A collapsible list of one document kind (Shop Drawing, Welding And RT Map, NDT Results), shaped like the
 // "Shell course details" toggle. The count stays visible while collapsed.
 export default function TankDocumentPanel({ tankId, category, label, documents }: TankDocumentPanelProps) {
   const [open, setOpen] = useState(false);
@@ -99,7 +99,7 @@ export default function TankDocumentPanel({ tankId, category, label, documents }
           )}
 
           {documents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No {label.toLowerCase()} files yet.</p>
+            <p className="text-sm text-muted-foreground">No files in {label} yet.</p>
           ) : (
             <ul className="divide-y">
               {documents.map((doc) => (

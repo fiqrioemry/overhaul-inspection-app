@@ -18,7 +18,7 @@ export interface ShellCourse {
 }
 
 // OTHER is the files uploaded while creating a tank; the tank page does not list them.
-export type TankDocumentCategory = "SHOP_DRAWING" | "WELDING_MAP" | "RT_MAP" | "OTHER";
+export type TankDocumentCategory = "SHOP_DRAWING" | "WELDING_RT_MAP" | "NDT_RESULT" | "OTHER";
 
 export interface TankAttachment {
   id: string;
@@ -217,7 +217,7 @@ export async function generateTankProcesses(tankId: string, processTemplateIds?:
   return res.data.data!;
 }
 
-// Shop Drawing / Welding Map / RT Map files. Listing rides on getTankById (TankDetail.attachments).
+// Shop Drawing / Welding And RT Map / NDT Results files. Listing rides on getTankById (TankDetail.attachments).
 export async function uploadTankDocuments(tankId: string, category: Exclude<TankDocumentCategory, "OTHER">, files: File[]): Promise<TankAttachment[]> {
   const formData = new FormData();
   formData.append("category", category);

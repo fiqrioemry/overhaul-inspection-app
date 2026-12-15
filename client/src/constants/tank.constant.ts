@@ -6,8 +6,8 @@ import { DOCUMENT_FILE_ACCEPT, DOCUMENT_FILE_MAX_SIZE } from "./document-file.co
 // creating a tank) is intentionally absent: it is never shown there.
 export const TANK_DOCUMENT_CATEGORIES: ReadonlyArray<{ category: Exclude<TankDocumentCategory, "OTHER">; label: string }> = [
   { category: "SHOP_DRAWING", label: "Shop Drawing" },
-  { category: "WELDING_MAP", label: "Welding Map" },
-  { category: "RT_MAP", label: "RT Map" },
+  { category: "WELDING_RT_MAP", label: "Welding And RT Map" },
+  { category: "NDT_RESULT", label: "NDT Results" },
 ];
 
 export const TANK_DOCUMENT_ACCEPT = DOCUMENT_FILE_ACCEPT;
