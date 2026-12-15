@@ -1,4 +1,4 @@
-// Shop Drawing / Welding Map / RT Map files on a tank: upload, rename, delete, and how they show
+// Shop Drawing / Welding And RT Map / NDT Results files on a tank: upload, rename, delete, and how they show
 // up on the tank detail. Storage is stubbed; the rows are real.
 //
 //   bun --env-file=.env.development test tests/integration/tank-documents.test.ts
@@ -10,6 +10,7 @@ import { TankService } from "@/modules/tanks/tank.service";
 import { TankDocumentService } from "@/modules/tanks/tank-document.service";
 import { extensionOf, fitDocumentName, withExtension } from "@/modules/files/document-file.rules";
 import { TankDocumentCategory } from "generated/prisma";
+import { tankDocumentCategory } from "@/modules/tanks/tank.schema";
 
 let tankId: string;
 let otherTankId: string;
@@ -58,7 +59,7 @@ describe("TankDocumentService.upload", () => {
   test("creates categorised documents, named after the file and listed in upload order", async () => {
     const first = await upload("SHOP_DRAWING", [pdf("roof-plate.pdf"), pdf("shell-plate.pdf")]);
     const second = await upload("SHOP_DRAWING", [pdf("bottom-plate.pdf")]);
-    const map = await upload("WELDING_MAP", [pdf("welding-map.pdf")]);
+    const map = await upload("WELDING_RT_MAP", [pdf("welding-map.pdf")]);
 
     expect(first.map((d) => d.name)).toEqual(["roof-plate.pdf", "shell-plate.pdf"]);
     expect(first.every((d) => d.category === "SHOP_DRAWING" && d.mimeType === "application/pdf" && d.size === 4)).toBe(true);
@@ -72,18 +73,34 @@ describe("TankDocumentService.upload", () => {
     expect(file.createdBy).toBe("user-1");
   });
 
+  test("NDT Results is its own list, numbered apart from Welding And RT Map", async () => {
+    const welding = await upload("WELDING_RT_MAP", [pdf("welding-2.pdf")]);
+    const ndt = await upload("NDT_RESULT", [pdf("ut-report.pdf"), pdf("pt-report.pdf")]);
+
+    expect(ndt.map((d) => [d.category, d.sortOrder])).toEqual([["NDT_RESULT", 0], ["NDT_RESULT", 1]]);
+    expect(welding[0].category).toBe("WELDING_RT_MAP");
+
+    const tank = await TankService.getTankById(tankId);
+    expect(tank.attachments.filter((a) => a.category === "NDT_RESULT").map((a) => a.name)).toEqual(expect.arrayContaining(["ut-report.pdf", "pt-report.pdf"]));
+  });
+
+  test("the upload request takes the three list kinds and no longer the separate maps", () => {
+    for (const category of ["SHOP_DRAWING", "WELDING_RT_MAP", "NDT_RESULT"]) expect(tankDocumentCategory.safeParse(category).success).toBe(true);
+    for (const category of ["WELDING_MAP", "RT_MAP", "OTHER"]) expect(tankDocumentCategory.safeParse(category).success).toBe(false);
+  });
+
   test("an image scan is stored as uploaded, not re-encoded to a small webp", async () => {
     const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4, 5, 6]);
-    const [doc] = await upload("RT_MAP", [new File([bytes], "rt-map.png", { type: "image/png" })]);
+    const [doc] = await upload("WELDING_RT_MAP", [new File([bytes], "rt-map.png", { type: "image/png" })]);
     expect(doc.mimeType).toBe("image/png");
     expect(doc.size).toBe(bytes.length);
     expect(doc.attachmentUrl.endsWith(".png")).toBe(true);
   });
 
   test("rejects unsupported types, no files, and unknown tanks", async () => {
-    await expect(TankDocumentService.upload(ctx, tankId, "RT_MAP", [new File(["x"], "run.exe", { type: "application/x-msdownload" })], "u")).rejects.toMatchObject({ status: 400 });
-    await expect(TankDocumentService.upload(ctx, tankId, "RT_MAP", [], "u")).rejects.toMatchObject({ status: 400 });
-    await expect(TankDocumentService.upload(ctx, "missing-tank", "RT_MAP", [pdf("a.pdf")], "u")).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [new File(["x"], "run.exe", { type: "application/x-msdownload" })], "u")).rejects.toMatchObject({ status: 400 });
+    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [], "u")).rejects.toMatchObject({ status: 400 });
+    await expect(TankDocumentService.upload(ctx, "missing-tank", "NDT_RESULT", [pdf("a.pdf")], "u")).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -112,7 +129,7 @@ describe("TankDocumentService.rename", () => {
 
 describe("TankDocumentService.remove", () => {
   test("soft-deletes the document and releases its file", async () => {
-    const [doc] = await upload("WELDING_MAP", [pdf("to-delete.pdf")]);
+    const [doc] = await upload("NDT_RESULT", [pdf("to-delete.pdf")]);
     await TankDocumentService.remove(tankId, doc.id);
 
     expect((await pgsql.tankAttachment.findUniqueOrThrow({ where: { id: doc.id } })).deletedAt).not.toBeNull();
