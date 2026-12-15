@@ -11,7 +11,7 @@ const DOCUMENT_STORAGE_MODULE = "TANK_DOCUMENT";
 const MAX_DOCUMENT_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 const MAX_FILES_PER_UPLOAD = 20;
 
-// Shop Drawing / Welding Map / RT Map files of a tank. They live in tank_attachments with a
+// Shop Drawing / Welding And RT Map / NDT Results files of a tank. They live in tank_attachments with a
 // category; the files have no per-tank cap, only the per-upload and per-file limits above.
 export class TankDocumentService {
   static async upload(c: Context, tankId: string, category: TankDocumentCategory, files: File[], userId: string) {

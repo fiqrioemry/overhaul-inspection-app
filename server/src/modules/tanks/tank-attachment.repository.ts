@@ -50,7 +50,7 @@ export class TankAttachmentRepository {
     return rows.map(flattenTankAttachment);
   }
 
-  /** Creates one categorised document (Shop Drawing / Welding Map / RT Map) and returns it. */
+  /** Creates one categorised document (Shop Drawing / Welding And RT Map / NDT Results) and returns it. */
   static async createDocument(
     tx: Prisma.TransactionClient,
     data: { tankId: string; fileStorageId: string; attachmentUrl: string; category: TankDocumentCategory; name: string; sortOrder: number },

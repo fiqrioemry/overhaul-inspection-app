@@ -41,7 +41,7 @@ export interface TankAttachment {
   fileStorageId: string;
   attachmentUrl: string;
   caption: string | null;
-  // SHOP_DRAWING / WELDING_MAP / RT_MAP are listed on the tank page; OTHER is the files uploaded
+  // SHOP_DRAWING / WELDING_RT_MAP / NDT_RESULT are listed on the tank page; OTHER is the files uploaded
   // while creating the tank and stays hidden there.
   category: TankDocumentCategory;
   name: string | null;

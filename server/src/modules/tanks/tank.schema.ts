@@ -70,7 +70,7 @@ export const generateTankProcessesRequest = z.object({
 export type GenerateTankProcessesRequest = z.infer<typeof generateTankProcessesRequest>;
 
 // Document kinds a user can upload to a tank (OTHER is reserved for files from tank creation).
-export const tankDocumentCategory = z.enum(["SHOP_DRAWING", "WELDING_MAP", "RT_MAP"]);
+export const tankDocumentCategory = z.enum(["SHOP_DRAWING", "WELDING_RT_MAP", "NDT_RESULT"]);
 
 export const uploadTankDocumentsRequest = z.object({
   category: tankDocumentCategory,
