@@ -7,6 +7,8 @@ import { TankAttachmentRepository } from "./tank-attachment.repository";
 import { assertAllowedDocumentFile } from "@/modules/files/document-file.rules";
 import { FileService } from "@/modules/files/file.service";
 import { ProcessGenerationService } from "@/services/process-generation.service";
+import { UserRepository } from "@/modules/users/user.repository";
+import { tankAction } from "@/config/constant/tank.constant";
 import { withProcessRef } from "@/modules/tank-processes/process-ref";
 import { CreateTankRequest, ListTanksQuery, UpdateTankRequest } from "./tank.schema";
 import type { TankListItem, TankListResult } from "./tank.types";
@@ -188,12 +190,36 @@ export class TankService {
   // provided it generates exactly those templates (any number of them, in one transaction) —
   // this backs the "Add Process" action. Templates that are unknown, inactive or already on the
   // tank are skipped, so `generated` can be lower than `requested`.
-  static async generateProcesses(id: string, processTemplateIds?: string[]) {
-    await this.getTankById(id);
+  static async generateProcesses(id: string, processTemplateIds: string[] | undefined, actorUserId: string) {
+    const tank = await this.getTankById(id);
     if (processTemplateIds && processTemplateIds.length === 0) {
       throw new HTTPException(422, { message: "Select at least one process", cause: "NO_PROCESS_SELECTED" });
     }
-    const generated = await pgsql.$transaction((tx) => ProcessGenerationService.generateProcessesForTank(tx, id, processTemplateIds));
+    const generated = await pgsql.$transaction(async (tx) => {
+      const before = await tx.tankProcess.findMany({ where: { tankId: id }, select: { id: true } });
+      const count = await ProcessGenerationService.generateProcessesForTank(tx, id, processTemplateIds);
+
+      // Nothing new on the tank (everything already there) means nothing to record.
+      if (count > 0) {
+        const added = await tx.tankProcess.findMany({
+          where: { tankId: id, id: { notIn: before.map((p) => p.id) } },
+          select: { id: true, sequenceOrder: true, processTemplate: { select: { name: true } } },
+          orderBy: { sequenceOrder: "asc" },
+        });
+        await UserRepository.createActivityLog(tx, {
+          userId: actorUserId,
+          action: tankAction.GENERATE_PROCESSES,
+          metadata: {
+            tankId: id,
+            tankNo: tank.tankNo,
+            requested: processTemplateIds ? new Set(processTemplateIds).size : null,
+            generated: count,
+            processes: added.map((p) => ({ id: p.id, name: p.processTemplate.name, sequenceOrder: p.sequenceOrder })),
+          },
+        });
+      }
+      return count;
+    });
     return { generated, requested: processTemplateIds ? new Set(processTemplateIds).size : null };
   }
 

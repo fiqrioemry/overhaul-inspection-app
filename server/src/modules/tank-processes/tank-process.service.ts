@@ -203,7 +203,7 @@ export class TankProcessService {
   // Removes a mistakenly-added process from a tank's workflow. Only allowed while the
   // process is still NOT_STARTED. Inspection requests/test records/daily reports are additionally checked
   // directly since those only SetNull on delete (they would otherwise be silently orphaned).
-  static async deleteProcess(id: string) {
+  static async deleteProcess(id: string, actorUserId: string) {
     const process = await TankProcessRepository.findById(id);
     if (!process) {
       throw new HTTPException(404, { message: "Process not found", cause: "PROCESS_NOT_FOUND" });
@@ -229,6 +229,21 @@ export class TankProcessService {
       });
     }
 
-    await TankProcessRepository.delete(id);
+    await pgsql.$transaction(async (tx) => {
+      await TankProcessRepository.delete(id, tx);
+      await UserRepository.createActivityLog(tx, {
+        userId: actorUserId,
+        action: tankProcessAction.DELETE_PROCESS,
+        metadata: {
+          tankId: process.tankId,
+          tankNo: process.tank.tankNo,
+          tankProcessId: id,
+          processTemplateId: process.processTemplateId,
+          name: process.processTemplate.name,
+          sequenceOrder: process.sequenceOrder,
+          status: process.status,
+        },
+      });
+    });
   }
 }

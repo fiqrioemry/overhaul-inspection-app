@@ -59,8 +59,8 @@ export class TankProcessRepository {
   // Hard delete — TankProcess has no deletedAt column.
   // InspectionRequest/TestRecord/DailyReport only SetNull their tankProcessId,
   // so the service must guard against removing a process those already reference.
-  static async delete(id: string) {
-    return pgsql.tankProcess.delete({ where: { id } });
+  static async delete(id: string, tx: Prisma.TransactionClient | null = null) {
+    return (tx ?? pgsql).tankProcess.delete({ where: { id } });
   }
 
   static async getDependencies(processTemplateId: string) {

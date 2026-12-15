@@ -16,6 +16,9 @@ import {
   type AttachmentObjectStorage,
 } from "./daily-report-attachment-archive";
 import { sanitizeHtml } from "@/utils/sanitize-html";
+import { UserRepository } from "@/modules/users/user.repository";
+import { dailyReportAction } from "@/config/constant/daily-report.constant";
+import { diffFields, findTankNo } from "@/utils/audit-log";
 import type { CreateDailyReportRequest, UpdateDailyReportRequest, ListDailyReportsQuery } from "./daily-report.schema";
 import type { DailyReportAttachmentItem, DailyReportListItem, DailyReportListResult } from "./daily-report.types";
 
@@ -139,6 +142,20 @@ export class DailyReportService {
           })),
         );
       }
+
+      await UserRepository.createActivityLog(tx, {
+        userId,
+        action: dailyReportAction.CREATE_REPORT,
+        metadata: {
+          dailyReportId: created.id,
+          tankId,
+          tankNo: await findTankNo(tx, tankId),
+          tankProcessId,
+          reportDate: data.reportDate,
+          inspectorId: created.inspectorId,
+          attachmentsAdded: fileRecords.length,
+        },
+      });
 
       return created;
     });
@@ -323,6 +340,32 @@ export class DailyReportService {
     }
 
     await pgsql.$transaction(async (tx) => {
+      // What this request really changes, for the audit entry written at the end.
+      const description = data.description !== undefined ? cleanDescription(data.description) : undefined;
+      const remarks = data.remarks !== undefined ? sanitizeHtml(data.remarks) : undefined;
+      const scalarChanges = diffFields(
+        {
+          reportDate: report.reportDate.toISOString().slice(0, 10),
+          tankId: report.tankId,
+          tankProcessId: report.tankProcessId,
+          inspectorId: report.inspectorId,
+          pertaminaPicId: report.pertaminaPicId,
+        },
+        {
+          reportDate: data.reportDate ? new Date(data.reportDate).toISOString().slice(0, 10) : undefined,
+          tankId: contextUpdate?.tankId,
+          tankProcessId: contextUpdate?.tankProcessId,
+          inspectorId: data.inspectorId,
+          pertaminaPicId: data.pertaminaPicId,
+        },
+      );
+      const changedFields = Object.keys(scalarChanges);
+      if (description !== undefined && description !== report.description) changedFields.push("description");
+      if (remarks !== undefined && (remarks ?? null) !== (report.remarks ?? null)) changedFields.push("remarks");
+      if (removedAttachments.length > 0 || fileRecords.length > 0) changedFields.push("attachments");
+      if (captions.some((cap) => activeAttachments.some((a) => a.id === cap.attachmentId && (a.caption ?? "") !== (cap.caption ?? "")))) changedFields.push("captions");
+      if (sortOrders.some((so) => activeAttachments.some((a) => a.id === so.attachmentId && a.sortOrder !== so.sortOrder))) changedFields.push("photoOrder");
+
       // Soft-delete removed attachments + mark files as unused
       if (removedIds.length > 0) {
         await DailyReportAttachmentRepository.softDeleteByIds(tx, removedIds, id);
@@ -382,18 +425,36 @@ export class DailyReportService {
         data: {
           ...(contextUpdate ?? {}),
           ...(data.reportDate && { reportDate: new Date(data.reportDate) }),
-          ...(data.description !== undefined && { description: cleanDescription(data.description) }),
-          ...(data.remarks !== undefined && { remarks: sanitizeHtml(data.remarks) }),
+          ...(description !== undefined && { description }),
+          ...(remarks !== undefined && { remarks }),
           ...(data.inspectorId !== undefined && { inspectorId: data.inspectorId }),
           ...(data.pertaminaPicId !== undefined && { pertaminaPicId: data.pertaminaPicId }),
         },
       });
+
+      // A PATCH that leaves everything as it was is not a change worth recording.
+      if (changedFields.length > 0) {
+        const tankId = contextUpdate ? contextUpdate.tankId : report.tankId;
+        await UserRepository.createActivityLog(tx, {
+          userId,
+          action: dailyReportAction.UPDATE_REPORT,
+          metadata: {
+            dailyReportId: id,
+            tankId,
+            tankNo: await findTankNo(tx, tankId),
+            changedFields,
+            changes: scalarChanges,
+            attachmentsAdded: fileRecords.length,
+            attachmentsRemoved: removedAttachments.length,
+          },
+        });
+      }
     });
 
     return DailyReportRepository.findById(id);
   }
 
-  static async deleteReport(id: string) {
+  static async deleteReport(id: string, actorUserId: string) {
     const report = await DailyReportRepository.findById(id);
     if (!report) throw new HTTPException(404, { message: "Daily report not found", cause: "REPORT_NOT_FOUND" });
 
@@ -406,6 +467,18 @@ export class DailyReportService {
       if (fileStorageIds.length > 0) {
         await tx.fileStorage.updateMany({ where: { id: { in: fileStorageIds } }, data: { isUsed: false } });
       }
+      await UserRepository.createActivityLog(tx, {
+        userId: actorUserId,
+        action: dailyReportAction.DELETE_REPORT,
+        metadata: {
+          dailyReportId: id,
+          tankId: report.tankId,
+          tankNo: report.tank?.tankNo ?? null,
+          tankProcessId: report.tankProcessId,
+          reportDate: report.reportDate.toISOString().slice(0, 10),
+          attachmentsRemoved: fileStorageIds.length,
+        },
+      });
     });
   }
 

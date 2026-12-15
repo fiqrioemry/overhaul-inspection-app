@@ -73,8 +73,8 @@ export class TankAttachmentRepository {
     });
   }
 
-  static async rename(id: string, name: string) {
-    const row = await pgsql.tankAttachment.update({ where: { id }, data: { name }, select: tankAttachmentSelect });
+  static async rename(id: string, name: string, tx: Prisma.TransactionClient | null = null) {
+    const row = await (tx ?? pgsql).tankAttachment.update({ where: { id }, data: { name }, select: tankAttachmentSelect });
     return flattenTankAttachment(row);
   }
 

@@ -62,8 +62,8 @@ describe("TankService.generateProcesses / getAvailableTemplates", () => {
   test("generating the default set on a bare tank is idempotent", async () => {
     const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);
 
-    const first = await TankService.generateProcesses(tank.id);
-    const second = await TankService.generateProcesses(tank.id);
+    const first = await TankService.generateProcesses(tank.id, undefined, actorUserId);
+    const second = await TankService.generateProcesses(tank.id, undefined, actorUserId);
 
     expect(first.generated).toBe(defaultTemplateCount);
     expect(second.generated).toBe(0);
@@ -80,7 +80,7 @@ describe("TankService.generateProcesses / getAvailableTemplates", () => {
     const before = await TankService.getAvailableTemplates(tank.id);
     expect(before.some((t) => t.id === template.id)).toBe(true);
 
-    const result = await TankService.generateProcesses(tank.id, [template.id]);
+    const result = await TankService.generateProcesses(tank.id, [template.id], actorUserId);
     expect(result.generated).toBe(1);
 
     const after = await TankService.getAvailableTemplates(tank.id);
@@ -99,26 +99,26 @@ describe("TankService.generateProcesses / getAvailableTemplates", () => {
     }
     const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);
 
-    const result = await TankService.generateProcesses(tank.id, [...created.map((t) => t.id), created[0]!.id, "does-not-exist"]);
+    const result = await TankService.generateProcesses(tank.id, [...created.map((t) => t.id), created[0]!.id, "does-not-exist"], actorUserId);
     expect(result).toEqual({ generated: 3, requested: 4 });
 
     const processes = await pgsql.tankProcess.findMany({ where: { tankId: tank.id }, orderBy: { sequenceOrder: "asc" } });
     expect(processes.map((p) => p.sequenceOrder)).toEqual([9991, 9992, 9993]);
 
     // Replaying the same selection adds nothing.
-    const again = await TankService.generateProcesses(tank.id, created.map((t) => t.id));
+    const again = await TankService.generateProcesses(tank.id, created.map((t) => t.id), actorUserId);
     expect(again.generated).toBe(0);
   });
 
   test("an empty selection is rejected instead of generating the default set", async () => {
     const tank = await newTank(TankCategoryEnum.NON_OVERHAUL);
-    await expect(TankService.generateProcesses(tank.id, [])).rejects.toMatchObject({ status: 422 });
+    await expect(TankService.generateProcesses(tank.id, [], actorUserId)).rejects.toMatchObject({ status: 422 });
     expect(await pgsql.tankProcess.count({ where: { tankId: tank.id } })).toBe(0);
     expect(generateTankProcessesRequest.safeParse({ processTemplateIds: [] }).success).toBe(false);
     expect(generateTankProcessesRequest.safeParse({}).success).toBe(true);
   });
 
   test("an unknown tank is a 404", async () => {
-    await expect(TankService.generateProcesses("does-not-exist")).rejects.toMatchObject({ status: 404 });
+    await expect(TankService.generateProcesses("does-not-exist", undefined, actorUserId)).rejects.toMatchObject({ status: 404 });
   });
 });

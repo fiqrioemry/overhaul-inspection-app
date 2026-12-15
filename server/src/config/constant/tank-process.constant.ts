@@ -17,6 +17,7 @@ const tankProcessErrorMessage = {
 // (src/config/constant/user.constant.ts), which is what the activity log already stores.
 const tankProcessAction = {
   MANUAL_STATUS_CORRECTION: "manual_status_correction",
+  DELETE_PROCESS: "delete_tank_process",
 };
 
 export { tankProcessSuccessMessage, tankProcessErrorMessage, tankProcessAction };

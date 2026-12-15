@@ -99,7 +99,7 @@ export class DailyReportController {
 
   static async deleteReport(c: Context) {
     const id = c.req.param("id");
-    await DailyReportService.deleteReport(id);
+    await DailyReportService.deleteReport(id, c.get("user").id);
     return responseOK(c, dailyReportSuccessMessage.DELETE_REPORT, null);
   }
 

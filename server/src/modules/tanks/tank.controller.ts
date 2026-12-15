@@ -109,7 +109,7 @@ export class TankController {
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => ({}));
     const data = generateTankProcessesRequest.parse(body);
-    const result = await TankService.generateProcesses(id, data.processTemplateIds);
+    const result = await TankService.generateProcesses(id, data.processTemplateIds, c.get("user").id);
     return responseOK(c, tankSuccessMessage.GENERATE_PROCESSES, result);
   }
 

@@ -21,12 +21,12 @@ export class TankDocumentController {
 
   static async rename(c: Context) {
     const { name } = renameTankDocumentRequest.parse(await c.req.json());
-    const document = await TankDocumentService.rename(c.req.param("id"), c.req.param("documentId"), name);
+    const document = await TankDocumentService.rename(c.req.param("id"), c.req.param("documentId"), name, c.get("user").id);
     return responseOK(c, tankSuccessMessage.RENAME_DOCUMENT, document);
   }
 
   static async remove(c: Context) {
-    await TankDocumentService.remove(c.req.param("id"), c.req.param("documentId"));
+    await TankDocumentService.remove(c.req.param("id"), c.req.param("documentId"), c.get("user").id);
     return responseOK(c, tankSuccessMessage.DELETE_DOCUMENT, null);
   }
 }

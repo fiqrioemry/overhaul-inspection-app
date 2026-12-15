@@ -8,4 +8,11 @@ const dailyReportSuccessMessage = {
   GET_TANK_PROCESS_OPTIONS: "Tank process options retrieved successfully",
 };
 
-export { dailyReportSuccessMessage };
+// UserActivityLog.action values, stored under the acting user (see userAction).
+const dailyReportAction = {
+  CREATE_REPORT: "create_daily_report",
+  UPDATE_REPORT: "update_daily_report",
+  DELETE_REPORT: "delete_daily_report",
+};
+
+export { dailyReportSuccessMessage, dailyReportAction };

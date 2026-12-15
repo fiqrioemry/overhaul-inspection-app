@@ -4,6 +4,9 @@ import { TankDocumentCategory } from "generated/prisma";
 import { pgsql } from "@/lib/database";
 import { FileService } from "@/modules/files/file.service";
 import { TankAttachmentRepository } from "./tank-attachment.repository";
+import { UserRepository } from "@/modules/users/user.repository";
+import { tankAction } from "@/config/constant/tank.constant";
+import { findTankNo } from "@/utils/audit-log";
 import { assertAllowedDocumentFile, extensionOf, fitDocumentName, withExtension } from "@/modules/files/document-file.rules";
 
 const DOCUMENT_STORAGE_MODULE = "TANK_DOCUMENT";
@@ -15,7 +18,7 @@ const MAX_FILES_PER_UPLOAD = 20;
 // category; the files have no per-tank cap, only the per-upload and per-file limits above.
 export class TankDocumentService {
   static async upload(c: Context, tankId: string, category: TankDocumentCategory, files: File[], userId: string) {
-    await this.assertTankExists(tankId);
+    const tank = await this.assertTankExists(tankId);
 
     if (files.length === 0) {
       throw new HTTPException(400, { message: "At least one file is required", cause: "NO_FILE" });
@@ -58,30 +61,60 @@ export class TankDocumentService {
           }),
         );
       }
+
+      await UserRepository.createActivityLog(tx, {
+        userId,
+        action: tankAction.CREATE_DOCUMENT,
+        metadata: {
+          tankId,
+          tankNo: tank.tankNo,
+          category,
+          documents: created.map((d) => ({ id: d.id, name: d.name, size: d.size, mimeType: d.mimeType })),
+        },
+      });
       return created;
     });
   }
 
-  static async rename(tankId: string, id: string, name: string) {
+  static async rename(tankId: string, id: string, name: string, actorUserId: string) {
     const doc = await TankAttachmentRepository.findDocument(tankId, id);
     if (!doc) throw this.notFound();
-    return TankAttachmentRepository.rename(id, fitDocumentName(withExtension(name, extensionOf(doc.name ?? ""))));
+    const newName = fitDocumentName(withExtension(name, extensionOf(doc.name ?? "")));
+
+    return pgsql.$transaction(async (tx) => {
+      const renamed = await TankAttachmentRepository.rename(id, newName, tx);
+      // Saving the name it already has is not a change.
+      if (newName !== doc.name) {
+        await UserRepository.createActivityLog(tx, {
+          userId: actorUserId,
+          action: tankAction.UPDATE_DOCUMENT,
+          metadata: { tankId, tankNo: await findTankNo(tx, tankId), documentId: id, category: doc.category, previousName: doc.name, newName },
+        });
+      }
+      return renamed;
+    });
   }
 
   // Soft-deletes the document and flags its file unused; the file-cleanup worker removes the
   // stored object later, so nothing is lost if the delete is rolled back.
-  static async remove(tankId: string, id: string) {
+  static async remove(tankId: string, id: string, actorUserId: string) {
     const doc = await TankAttachmentRepository.findDocument(tankId, id);
     if (!doc) throw this.notFound();
     await pgsql.$transaction(async (tx) => {
       const { fileStorageId } = await TankAttachmentRepository.softDelete(tx, id);
       await tx.fileStorage.update({ where: { id: fileStorageId }, data: { isUsed: false } });
+      await UserRepository.createActivityLog(tx, {
+        userId: actorUserId,
+        action: tankAction.DELETE_DOCUMENT,
+        metadata: { tankId, tankNo: await findTankNo(tx, tankId), documentId: id, category: doc.category, name: doc.name, size: doc.fileStorage.size },
+      });
     });
   }
 
   private static async assertTankExists(tankId: string) {
-    const tank = await pgsql.tank.findFirst({ where: { id: tankId, deletedAt: null }, select: { id: true } });
+    const tank = await pgsql.tank.findFirst({ where: { id: tankId, deletedAt: null }, select: { id: true, tankNo: true } });
     if (!tank) throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
+    return tank;
   }
 
   private static notFound() {

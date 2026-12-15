@@ -14,6 +14,7 @@ import { tankDocumentCategory } from "@/modules/tanks/tank.schema";
 
 let tankId: string;
 let otherTankId: string;
+let actorId: string;
 const fileIds = new Set<string>();
 const uploadSpy = spyOn(FileService, "uploadFileToStorage").mockResolvedValue(undefined as never);
 
@@ -21,12 +22,13 @@ const pdf = (name: string) => new File([new Uint8Array([37, 80, 68, 70])], name,
 const ctx = {} as never;
 
 async function upload(category: TankDocumentCategory, files: File[], tank = tankId) {
-  const docs = await TankDocumentService.upload(ctx, tank, category, files, "user-1");
+  const docs = await TankDocumentService.upload(ctx, tank, category, files, actorId);
   docs.forEach((d) => fileIds.add(d.fileStorageId));
   return docs;
 }
 
 beforeAll(async () => {
+  actorId = (await pgsql.user.create({ data: { email: `test-tank-doc-${crypto.randomUUID()}@example.test`, name: "Tank Doc Tester", role: "INSPECTOR" } })).id;
   tankId = (await pgsql.tank.create({ data: { tankNo: `TEST-TANK-DOC-${crypto.randomUUID()}` } })).id;
   otherTankId = (await pgsql.tank.create({ data: { tankNo: `TEST-TANK-DOC2-${crypto.randomUUID()}` } })).id;
 });
@@ -36,6 +38,7 @@ afterAll(async () => {
   await pgsql.tankAttachment.deleteMany({ where: { tankId: { in: [tankId, otherTankId] } } });
   await pgsql.fileStorage.deleteMany({ where: { id: { in: [...fileIds] } } });
   await pgsql.tank.deleteMany({ where: { id: { in: [tankId, otherTankId] } } });
+  await pgsql.user.delete({ where: { id: actorId } }); // cascades its activity logs
   await pgsql.$disconnect();
 });
 
@@ -70,7 +73,7 @@ describe("TankDocumentService.upload", () => {
     const file = await pgsql.fileStorage.findUniqueOrThrow({ where: { id: first[0].fileStorageId } });
     expect(file.module).toBe("TANK_DOCUMENT");
     expect(file.isUsed).toBe(true);
-    expect(file.createdBy).toBe("user-1");
+    expect(file.createdBy).toBe(actorId);
   });
 
   test("NDT Results is its own list, numbered apart from Welding And RT Map", async () => {
@@ -98,17 +101,17 @@ describe("TankDocumentService.upload", () => {
   });
 
   test("rejects unsupported types, no files, and unknown tanks", async () => {
-    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [new File(["x"], "run.exe", { type: "application/x-msdownload" })], "u")).rejects.toMatchObject({ status: 400 });
-    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [], "u")).rejects.toMatchObject({ status: 400 });
-    await expect(TankDocumentService.upload(ctx, "missing-tank", "NDT_RESULT", [pdf("a.pdf")], "u")).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [new File(["x"], "run.exe", { type: "application/x-msdownload" })], actorId)).rejects.toMatchObject({ status: 400 });
+    await expect(TankDocumentService.upload(ctx, tankId, "WELDING_RT_MAP", [], actorId)).rejects.toMatchObject({ status: 400 });
+    await expect(TankDocumentService.upload(ctx, "missing-tank", "NDT_RESULT", [pdf("a.pdf")], actorId)).rejects.toMatchObject({ status: 404 });
   });
 });
 
 describe("TankDocumentService.rename", () => {
   test("renames the document and keeps its extension", async () => {
     const [doc] = await upload("SHOP_DRAWING", [pdf("old-name.pdf")]);
-    expect((await TankDocumentService.rename(tankId, doc.id, "roof-plate-drawing")).name).toBe("roof-plate-drawing.pdf");
-    expect((await TankDocumentService.rename(tankId, doc.id, "final.pdf")).name).toBe("final.pdf");
+    expect((await TankDocumentService.rename(tankId, doc.id, "roof-plate-drawing", actorId)).name).toBe("roof-plate-drawing.pdf");
+    expect((await TankDocumentService.rename(tankId, doc.id, "final.pdf", actorId)).name).toBe("final.pdf");
     // The stored file and its original name are untouched.
     const file = await pgsql.fileStorage.findUniqueOrThrow({ where: { id: doc.fileStorageId } });
     expect((file.meta as { originalName: string }).originalName).toBe("old-name.pdf");
@@ -116,25 +119,25 @@ describe("TankDocumentService.rename", () => {
 
   test("another tank's document and hidden OTHER files are not found", async () => {
     const [doc] = await upload("SHOP_DRAWING", [pdf("mine.pdf")]);
-    await expect(TankDocumentService.rename(otherTankId, doc.id, "x")).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.rename(otherTankId, doc.id, "x", actorId)).rejects.toMatchObject({ status: 404 });
 
     const file = await pgsql.fileStorage.create({ data: { url: "https://s.invalid/a.pdf", path: `TANK/${crypto.randomUUID()}.pdf`, module: "TANK", size: 1, isUsed: true, meta: { originalName: "creation.pdf" } } });
     fileIds.add(file.id);
     const hidden = await pgsql.tankAttachment.create({ data: { tankId, fileStorageId: file.id, attachmentUrl: file.url } });
     expect(hidden.category).toBe("OTHER");
-    await expect(TankDocumentService.rename(tankId, hidden.id, "x")).rejects.toMatchObject({ status: 404 });
-    await expect(TankDocumentService.remove(tankId, hidden.id)).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.rename(tankId, hidden.id, "x", actorId)).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.remove(tankId, hidden.id, actorId)).rejects.toMatchObject({ status: 404 });
   });
 });
 
 describe("TankDocumentService.remove", () => {
   test("soft-deletes the document and releases its file", async () => {
     const [doc] = await upload("NDT_RESULT", [pdf("to-delete.pdf")]);
-    await TankDocumentService.remove(tankId, doc.id);
+    await TankDocumentService.remove(tankId, doc.id, actorId);
 
     expect((await pgsql.tankAttachment.findUniqueOrThrow({ where: { id: doc.id } })).deletedAt).not.toBeNull();
     expect((await pgsql.fileStorage.findUniqueOrThrow({ where: { id: doc.fileStorageId } })).isUsed).toBe(false);
-    await expect(TankDocumentService.remove(tankId, doc.id)).rejects.toMatchObject({ status: 404 });
+    await expect(TankDocumentService.remove(tankId, doc.id, actorId)).rejects.toMatchObject({ status: 404 });
   });
 });
 
