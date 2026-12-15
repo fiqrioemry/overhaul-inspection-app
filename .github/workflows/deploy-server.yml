@@ -31,7 +31,9 @@ jobs:
         run: |
           ssh -p ${{ secrets.VPS_PORT }} -i ~/.ssh/id_ed25519 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "cd /home/project/overhaul-inspection-app && git pull origin main --force"
+            "cd /home/project/overhaul-inspection-app && \
+            git fetch origin main && \
+            git reset --hard origin/main"
 
       - name: Subsequent update
         if: steps.check_init.outputs.flag == 'exists'
