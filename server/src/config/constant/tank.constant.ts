@@ -12,9 +12,10 @@ const tankSuccessMessage = {
   DELETE_DOCUMENT: "Document deleted successfully",
 };
 
-// UserActivityLog.action values for the tank page's write endpoints (lowercase snake_case, like
+// UserActivityLog.action values for the tank page and tank edit page's write endpoints (lowercase snake_case, like
 // userAction). Each entry is stored under the acting user, with the tank in its metadata.
 const tankAction = {
+  UPDATE_TANK: "update_tank",
   CREATE_DOCUMENT: "create_tank_document",
   UPDATE_DOCUMENT: "update_tank_document",
   DELETE_DOCUMENT: "delete_tank_document",

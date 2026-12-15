@@ -117,7 +117,7 @@ export class TankController {
     const id = c.req.param("id");
     const body = await c.req.json();
     const data = updateTankRequest.parse(body);
-    const tank = await TankService.updateTank(id, data);
+    const tank = await TankService.updateTank(id, data, c.get("user").id);
     return responseOK(c, tankSuccessMessage.UPDATE_TANK, tank);
   }
 

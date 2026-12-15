@@ -8,6 +8,7 @@ import { assertAllowedDocumentFile } from "@/modules/files/document-file.rules";
 import { FileService } from "@/modules/files/file.service";
 import { ProcessGenerationService } from "@/services/process-generation.service";
 import { UserRepository } from "@/modules/users/user.repository";
+import { diffFields } from "@/utils/audit-log";
 import { tankAction } from "@/config/constant/tank.constant";
 import { withProcessRef } from "@/modules/tank-processes/process-ref";
 import { CreateTankRequest, ListTanksQuery, UpdateTankRequest } from "./tank.schema";
@@ -229,7 +230,7 @@ export class TankService {
     return TankRepository.findAvailableTemplates(id);
   }
 
-  static async updateTank(id: string, data: UpdateTankRequest) {
+  static async updateTank(id: string, data: UpdateTankRequest, actorUserId: string) {
     const tank = await TankRepository.findById(id);
     if (!tank) {
       throw new HTTPException(404, { message: "Tank not found", cause: "TANK_NOT_FOUND" });
@@ -248,35 +249,76 @@ export class TankService {
 
     const { shellCourses, ...scalars } = data;
 
+    // What this request really changes, for the audit entry. A tank whose shell courses are replaced
+    // gets shellCourseCount from the new set (see the write below), so that is the value compared.
+    const changes = diffFields(
+      {
+        tankNo: tank.tankNo,
+        location: tank.location,
+        service: tank.service,
+        category: tank.category,
+        capacityM3: tank.capacityM3,
+        diameterMm: tank.diameterMm,
+        heightMm: tank.heightMm,
+        shellCourseCount: tank.shellCourseCount,
+        qcInspector: tank.qcInspector,
+        contractorName: tank.contractorName,
+        startYear: tank.startYear,
+        endYear: tank.endYear,
+      },
+      { ...scalars, ...(shellCourses !== undefined && { shellCourseCount: shellCourses.length }) },
+    );
+    const changedFields = Object.keys(changes);
+    const courseRows = (rows: Array<{ thicknessMm?: number | null; plateDimension?: string | null; remarks?: string | null }>) =>
+      rows.map((r, idx) => ({ courseNo: idx + 1, thicknessMm: r.thicknessMm ?? null, plateDimension: r.plateDimension ?? null, remarks: r.remarks ?? null }));
+    const coursesBefore = courseRows(tank.shellCourses);
+    const coursesAfter = shellCourses && courseRows(shellCourses);
+    const coursesChanged = coursesAfter !== undefined && JSON.stringify(coursesBefore) !== JSON.stringify(coursesAfter);
+    if (coursesChanged) changedFields.push("shellCourses");
+
     // When shellCourses is omitted, leave the existing set untouched. When provided,
     // replace it wholesale (add / edit / remove) and keep shellCourseCount in sync.
-    if (shellCourses === undefined) {
-      return TankRepository.update(id, scalars).catch(rethrowTankNoConflict);
-    }
-
-    await pgsql
+    const updated = await pgsql
       .$transaction(async (tx) => {
-        await tx.tankShellCourse.deleteMany({ where: { tankId: id } });
-        if (shellCourses.length > 0) {
-          await tx.tankShellCourse.createMany({
-            data: shellCourses.map((sc, idx) => ({
+        if (shellCourses !== undefined) {
+          await tx.tankShellCourse.deleteMany({ where: { tankId: id } });
+          if (shellCourses.length > 0) {
+            await tx.tankShellCourse.createMany({
+              data: shellCourses.map((sc, idx) => ({
+                tankId: id,
+                // Normalise course numbering so removals don't leave gaps.
+                courseNo: idx + 1,
+                thicknessMm: sc.thicknessMm,
+                plateDimension: sc.plateDimension,
+                remarks: sc.remarks,
+              })),
+            });
+          }
+        }
+        const row = await tx.tank.update({
+          where: { id },
+          data: shellCourses === undefined ? scalars : { ...scalars, shellCourseCount: shellCourses.length },
+        });
+
+        // A PATCH that leaves everything as it was is not a change worth recording.
+        if (changedFields.length > 0) {
+          await UserRepository.createActivityLog(tx, {
+            userId: actorUserId,
+            action: tankAction.UPDATE_TANK,
+            metadata: {
               tankId: id,
-              // Normalise course numbering so removals don't leave gaps.
-              courseNo: idx + 1,
-              thicknessMm: sc.thicknessMm,
-              plateDimension: sc.plateDimension,
-              remarks: sc.remarks,
-            })),
+              tankNo: row.tankNo,
+              changedFields,
+              changes,
+              ...(coursesChanged && { shellCourses: { from: coursesBefore, to: coursesAfter } }),
+            },
           });
         }
-        await tx.tank.update({
-          where: { id },
-          data: { ...scalars, shellCourseCount: shellCourses.length },
-        });
+        return row;
       })
       .catch(rethrowTankNoConflict);
 
-    return TankRepository.findById(id);
+    return shellCourses === undefined ? updated : TankRepository.findById(id);
   }
 
   static async deleteTank(id: string) {

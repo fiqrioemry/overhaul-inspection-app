@@ -3,7 +3,7 @@
 //
 //   bun --env-file=.env.development test tests/integration/tank-years-and-photo-limit.test.ts
 
-import { describe, test, expect, afterAll, spyOn } from "bun:test";
+import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import sharp from "sharp";
 import { pgsql } from "@/lib/database";
 import { FileService } from "@/modules/files/file.service";
@@ -12,6 +12,7 @@ import { createTankRequest, updateTankRequest } from "@/modules/tanks/tank.schem
 import { DailyReportService } from "@/modules/daily-reports/daily-report.service";
 
 const tankIds: string[] = [];
+let actorId: string;
 const uploadSpy = spyOn(FileService, "uploadFileToStorage").mockResolvedValue(undefined as never);
 const ctx = {} as never;
 
@@ -21,6 +22,10 @@ async function createTank(extra: Record<string, unknown> = {}) {
   return tank!;
 }
 
+beforeAll(async () => {
+  actorId = (await pgsql.user.create({ data: { email: `test-years-${crypto.randomUUID()}@example.test`, name: "Years Tester", role: "INSPECTOR" } })).id;
+});
+
 afterAll(async () => {
   uploadSpy.mockRestore();
   const reports = await pgsql.dailyReport.findMany({ where: { tankId: { in: tankIds } }, select: { id: true } });
@@ -29,6 +34,7 @@ afterAll(async () => {
   await pgsql.fileStorage.deleteMany({ where: { id: { in: attachments.map((a) => a.fileStorageId) } } });
   await pgsql.dailyReport.deleteMany({ where: { tankId: { in: tankIds } } });
   await pgsql.tank.deleteMany({ where: { id: { in: tankIds } } });
+  await pgsql.user.delete({ where: { id: actorId } }); // cascades its activity logs
   await pgsql.$disconnect();
 });
 
@@ -48,16 +54,16 @@ describe("tank start / end year", () => {
     await expect(createTank({ startYear: 2026, endYear: 2025 })).rejects.toMatchObject({ status: 422 });
 
     const tank = await createTank({ startYear: 2025 });
-    await expect(TankService.updateTank(tank.id, updateTankRequest.parse({ endYear: 2024 }))).rejects.toMatchObject({ status: 422 });
-    expect((await TankService.updateTank(tank.id, updateTankRequest.parse({ endYear: 2025 })))!.endYear).toBe(2025);
+    await expect(TankService.updateTank(tank.id, updateTankRequest.parse({ endYear: 2024 }), actorId)).rejects.toMatchObject({ status: 422 });
+    expect((await TankService.updateTank(tank.id, updateTankRequest.parse({ endYear: 2025 }), actorId))!.endYear).toBe(2025);
   });
 
   test("an update leaves omitted years alone and null clears them", async () => {
     const tank = await createTank({ startYear: 2024, endYear: 2025 });
-    const renamed = await TankService.updateTank(tank.id, updateTankRequest.parse({ qcInspector: "A" }));
+    const renamed = await TankService.updateTank(tank.id, updateTankRequest.parse({ qcInspector: "A" }), actorId);
     expect([renamed!.startYear, renamed!.endYear]).toEqual([2024, 2025]);
 
-    const cleared = await TankService.updateTank(tank.id, updateTankRequest.parse({ startYear: null, endYear: null }));
+    const cleared = await TankService.updateTank(tank.id, updateTankRequest.parse({ startYear: null, endYear: null }), actorId);
     expect([cleared!.startYear, cleared!.endYear]).toEqual([null, null]);
   });
 

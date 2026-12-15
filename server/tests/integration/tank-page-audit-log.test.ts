@@ -1,4 +1,5 @@
-// Audit log for the write endpoints behind /tanks/:id: tank documents (upload / rename / delete),
+// Audit log for the write endpoints behind /tanks/:id and /tanks/:id/edit: the tank itself (PATCH),
+// tank documents (upload / rename / delete),
 // processes (generate / delete) and the Last Progress daily reports (create / update / delete).
 // Every change writes one UserActivityLog entry under the acting user, in the same transaction as
 // the change, and a request that changes nothing writes none.
@@ -12,6 +13,7 @@ import { pgsql } from "@/lib/database";
 import { ProcessStatusEnum, ProcessType, RoleEnum } from "generated/prisma";
 import { FileService } from "@/modules/files/file.service";
 import { TankService } from "@/modules/tanks/tank.service";
+import { updateTankRequest } from "@/modules/tanks/tank.schema";
 import { TankDocumentService } from "@/modules/tanks/tank-document.service";
 import { TankProcessService } from "@/modules/tank-processes/tank-process.service";
 import { DailyReportService } from "@/modules/daily-reports/daily-report.service";
@@ -46,7 +48,7 @@ async function newTemplate(sequenceOrder: number) {
 beforeAll(async () => {
   actorId = (await pgsql.user.create({ data: { email: `test-audit-actor-${crypto.randomUUID()}@example.test`, name: "Audit Actor", role: RoleEnum.INSPECTOR } })).id;
   otherUserId = (await pgsql.user.create({ data: { email: `test-audit-other-${crypto.randomUUID()}@example.test`, name: "Audit Other", role: RoleEnum.INSPECTOR } })).id;
-  tankNo = `TEST-TANK-AUDIT-${crypto.randomUUID()}`;
+  tankNo = `TEST-AUDIT-${crypto.randomUUID().slice(0, 8)}`;
   tankId = (await pgsql.tank.create({ data: { tankNo } })).id;
 });
 
@@ -60,6 +62,79 @@ afterAll(async () => {
   await pgsql.processTemplate.deleteMany({ where: { id: { in: templateIds } } });
   await pgsql.user.deleteMany({ where: { id: { in: [actorId, otherUserId] } } }); // cascades logs
   await pgsql.$disconnect();
+});
+
+describe("tank edit (PATCH /tanks/:id)", () => {
+  const update = (body: Record<string, unknown>) => TankService.updateTank(tankId, updateTankRequest.parse(body), actorId);
+  const updates = () => logs(tankAction.UPDATE_TANK);
+
+  test("records each changed field with its old and new value; clearing a field records null", async () => {
+    await pgsql.tank.update({ where: { id: tankId }, data: { startYear: 2024, qcInspector: "Old QC" } });
+
+    await update({ qcInspector: "New QC", capacityM3: 5000, startYear: null, category: "OVERHAUL", contractorName: undefined });
+
+    const [entry] = await updates();
+    expect(entry).toMatchObject({ tankId, tankNo });
+    expect([...entry.changedFields].sort()).toEqual(["capacityM3", "category", "qcInspector", "startYear"]);
+    expect(entry.changes).toEqual({
+      qcInspector: { from: "Old QC", to: "New QC" },
+      capacityM3: { from: null, to: 5000 },
+      startYear: { from: 2024, to: null },
+      category: { from: "NON_OVERHAUL", to: "OVERHAUL" },
+    });
+    expect(entry.shellCourses).toBeUndefined();
+  });
+
+  test("saving the values it already has records nothing", async () => {
+    const before = await countAll();
+    await update({ qcInspector: "New QC", capacityM3: 5000, category: "OVERHAUL" });
+    expect(await countAll()).toBe(before);
+  });
+
+  test("replacing the shell courses records the old and new set and the new count", async () => {
+    await update({ shellCourses: [{ courseNo: 1, thicknessMm: 10 }, { courseNo: 2, thicknessMm: 12, plateDimension: "2000x6000", remarks: "thicker" }] });
+
+    const entry = (await updates())[1];
+    expect(entry.changedFields.sort()).toEqual(["shellCourseCount", "shellCourses"]);
+    expect(entry.changes).toEqual({ shellCourseCount: { from: null, to: 2 } });
+    expect(entry.shellCourses.from).toEqual([]);
+    expect(entry.shellCourses.to).toEqual([
+      { courseNo: 1, thicknessMm: 10, plateDimension: null, remarks: null },
+      { courseNo: 2, thicknessMm: 12, plateDimension: "2000x6000", remarks: "thicker" },
+    ]);
+
+    // Sending the same set again changes nothing; dropping course 2 does.
+    const before = await countAll();
+    await update({ shellCourses: [{ courseNo: 1, thicknessMm: 10 }, { courseNo: 2, thicknessMm: 12, plateDimension: "2000x6000", remarks: "thicker" }] });
+    expect(await countAll()).toBe(before);
+
+    await update({ shellCourses: [{ courseNo: 1, thicknessMm: 10 }] });
+    const last = (await updates()).at(-1)!;
+    expect(last.changes).toEqual({ shellCourseCount: { from: 2, to: 1 } });
+    expect(last.shellCourses.to).toHaveLength(1);
+  });
+
+  test("a renumbered tank number is recorded under the new number", async () => {
+    const newNo = `${tankNo}-B`;
+    await update({ tankNo: newNo });
+    const last = (await updates()).at(-1)!;
+    expect(last).toMatchObject({ tankNo: newNo, changes: { tankNo: { from: tankNo, to: newNo } } });
+    await update({ tankNo });
+  });
+
+  test("a rejected update records nothing", async () => {
+    const before = await countAll();
+    await expect(update({ startYear: 2030, endYear: 2020 })).rejects.toMatchObject({ status: 422 });
+
+    const other = await pgsql.tank.create({ data: { tankNo: `TEST-AUDIT-O-${crypto.randomUUID().slice(0, 8)}` } });
+    try {
+      await expect(TankService.updateTank(other.id, updateTankRequest.parse({ tankNo }), actorId)).rejects.toMatchObject({ status: 409 });
+      await expect(TankService.updateTank("missing-tank", updateTankRequest.parse({ qcInspector: "x" }), actorId)).rejects.toMatchObject({ status: 404 });
+    } finally {
+      await pgsql.tank.delete({ where: { id: other.id } });
+    }
+    expect(await countAll()).toBe(before);
+  });
 });
 
 describe("tank documents", () => {
