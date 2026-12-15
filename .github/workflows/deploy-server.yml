@@ -15,31 +15,51 @@ jobs:
       - name: Setup SSH Key
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p ${{ secrets.VPS_PORT }} ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H -p ${{ secrets.VPS_PORT }} \
+            ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Check if first deploy
+      - name: Check Deployment Status
         id: check_init
         run: |
-          INIT_FLAG=$(ssh -p ${{ secrets.VPS_PORT }} -i ~/.ssh/id_ed25519 \
+          INIT_FLAG=$(ssh -p ${{ secrets.VPS_PORT }} \
+            -i ~/.ssh/id_ed25519 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "[ -f /home/project/overhaul-inspection-app/server/.deployed ] && echo 'exists' || echo 'missing'")
+            "if [ -f /home/project/overhaul-inspection-app/server/.deployed ]; then echo exists; else echo missing; fi")
+
+          echo "Deployment status: $INIT_FLAG"
           echo "flag=$INIT_FLAG" >> $GITHUB_OUTPUT
 
-      - name: Pull latest code
+      - name: Pull Latest Code
         run: |
-          ssh -p ${{ secrets.VPS_PORT }} -i ~/.ssh/id_ed25519 \
+          ssh -p ${{ secrets.VPS_PORT }} \
+            -i ~/.ssh/id_ed25519 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
             "cd /home/project/overhaul-inspection-app && \
             git fetch origin main && \
             git reset --hard origin/main"
 
-      - name: Subsequent update
+      - name: First Time Init
+        if: steps.check_init.outputs.flag == 'missing'
+        run: |
+          ssh -p ${{ secrets.VPS_PORT }} \
+            -i ~/.ssh/id_ed25519 \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
+            set -e
+            cd /home/project/overhaul-inspection-app/server
+            make prod-init
+            touch .deployed
+          EOF
+
+      - name: Subsequent Update
         if: steps.check_init.outputs.flag == 'exists'
         run: |
-          ssh -p ${{ secrets.VPS_PORT }} -i ~/.ssh/id_ed25519 \
+          ssh -p ${{ secrets.VPS_PORT }} \
+            -i ~/.ssh/id_ed25519 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
+            set -e
             cd /home/project/overhaul-inspection-app/server
             make prod-update
           EOF
