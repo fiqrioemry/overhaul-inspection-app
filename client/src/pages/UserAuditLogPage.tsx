@@ -12,34 +12,9 @@ import EmptyState from "@/components/common/EmptyState";
 import Pagination from "@/components/common/Pagination";
 import { useUserById } from "@/features/users/users.query";
 import { useUserAuditLog } from "@/features/users/users.query";
-import type { UserActivityLogItem } from "@/features/users/users.api";
+import AuditLogDetails from "@/features/users/components/AuditLogDetails";
+import { formatActionLabel } from "@/features/users/audit-log.format";
 import { ROUTES } from "@/constants/route.constant";
-
-function formatActionLabel(action: string) {
-  return action
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
-function ActivityMetadata({ metadata }: { metadata: UserActivityLogItem["metadata"] }) {
-  if (!metadata || Object.keys(metadata).length === 0) {
-    return <span className="text-muted-foreground">—</span>;
-  }
-
-  return (
-    <div className="flex flex-wrap gap-1 max-w-md">
-      {Object.entries(metadata).map(([key, value]) => {
-        const text = `${key}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`;
-        return (
-          <Badge key={key} variant="outline" title={text} className="max-w-full text-xs font-normal">
-            <span className="truncate">{text}</span>
-          </Badge>
-        );
-      })}
-    </div>
-  );
-}
 
 export default function UserAuditLogPage() {
   const { id } = useParams<{ id: string }>();
@@ -58,7 +33,7 @@ export default function UserAuditLogPage() {
         <ArrowLeft /> Back to Users
       </Button>
 
-      <PageHeader title="Audit Log" description={`Activity history for ${user.name} (${user.email})`} />
+      <PageHeader title="Audit Log" description={`Activity of ${user.name} (${user.email}): what was done to this user and what this user did`} />
 
       {isLoading && <LoadingState />}
       {isError && <ErrorState message="Failed to load audit log." onRetry={() => refetch()} />}
@@ -74,6 +49,7 @@ export default function UserAuditLogPage() {
                   <tr>
                     <th className="px-4 py-3 text-left font-medium">Action</th>
                     <th className="px-4 py-3 text-left font-medium">Details</th>
+                    <th className="px-4 py-3 text-left font-medium">Performed by</th>
                     <th className="px-4 py-3 text-left font-medium">Date</th>
                   </tr>
                 </thead>
@@ -86,7 +62,17 @@ export default function UserAuditLogPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <ActivityMetadata metadata={log.metadata} />
+                        <AuditLogDetails log={log} pageUserId={id!} />
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {log.actor ? (
+                          <>
+                            <p className="font-medium">{log.actor.name}</p>
+                            <p className="text-muted-foreground">{log.actor.email}</p>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap">{format(new Date(log.createdAt), "dd MMM yyyy HH:mm")}</td>
                     </tr>

@@ -88,11 +88,21 @@ export async function deleteUser(id: string): Promise<ResponseOK> {
   return res.data;
 }
 
+export interface AuditLogPerson {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface UserActivityLogItem {
   id: string;
   action: string;
   metadata: Record<string, unknown> | null;
   createdAt: string;
+  // The user the entry is kept under (who it was done to, or who did it when it is their own).
+  user: AuditLogPerson | null;
+  // Who performed it.
+  actor: AuditLogPerson | null;
 }
 
 export interface ListUserAuditLogParams {
