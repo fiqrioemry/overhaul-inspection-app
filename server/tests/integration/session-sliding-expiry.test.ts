@@ -78,6 +78,16 @@ describe("session IP address", () => {
     expect((await login({ "X-Forwarded-For": "not-an-ip" })).session.ipAddress).toBeNull();
   });
 
+  test("the login audit entry records the address, the device and how the user signed in", async () => {
+    const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36";
+    const before = await pgsql.userActivityLog.count({ where: { userId, action: "login" } });
+    await login({ "CF-Connecting-IP": CLIENT, "User-Agent": ua });
+
+    const logs = await pgsql.userActivityLog.findMany({ where: { userId, action: "login" }, orderBy: { createdAt: "desc" } });
+    expect(logs.length).toBe(before + 1);
+    expect(logs[0].metadata).toEqual({ ipAddress: CLIENT, userAgent: ua, method: "password" });
+  });
+
   test("a session without an address gets one on its next request", async () => {
     const { cookie, session } = await login();
     expect(session.ipAddress).toBeNull();

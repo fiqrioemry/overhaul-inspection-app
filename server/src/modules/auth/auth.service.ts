@@ -75,24 +75,31 @@ export class AuthService {
     return this._createSession(c, isEmailExist);
   }
 
-  private static async _createSession(c: Context, user: { id: string; name: string; role: string; email: string }, userAgent?: string): Promise<loginResponse> {
+  private static async _createSession(
+    c: Context,
+    user: { id: string; name: string; role: string; email: string },
+    userAgent?: string,
+    // How the user signed in, kept in the audit log: "password", "two_factor" or the OAuth provider name.
+    method: string = "password",
+  ): Promise<loginResponse> {
     const randomToken = generateRandomToken();
     const hashedToken = await hashToken(randomToken);
     const agent = userAgent ?? c.req.header("user-agent") ?? "unknown";
 
+    const ipAddress = getClientIp(c);
     const sessionPayload = {
       id: cuid(),
       userId: user.id,
       token: hashedToken,
       userAgent: agent,
-      ipAddress: getClientIp(c),
+      ipAddress,
       expiresAt: SessionService.newExpiry(),
     };
 
     const newSession = await db.$transaction(async (tx: Prisma.TransactionClient) => {
       await UserRepository.updateLastLogin(tx, user.id, new Date());
       const session = await SessionRepository.createSession(tx, sessionPayload);
-      await UserRepository.createActivityLog(tx, { userId: user.id, action: userAction.LOGIN, metadata: { userAgent: agent } });
+      await UserRepository.createActivityLog(tx, { userId: user.id, action: userAction.LOGIN, metadata: { ipAddress, userAgent: agent, method } });
       return session;
     });
 
@@ -192,7 +199,7 @@ export class AuthService {
 
     await cache.del(cacheKey);
 
-    return this._createSession(c, { id: user.id, name: user.name, role: user.role, email: user.email }, userAgent);
+    return this._createSession(c, { id: user.id, name: user.name, role: user.role, email: user.email }, userAgent, "two_factor");
   }
 
   static async resendVerificationEmail(c: Context, email: string) {
@@ -454,6 +461,6 @@ export class AuthService {
       name: user?.name!,
       role: user?.role!,
       email: user?.email!,
-    });
+    }, undefined, providerKey);
   }
 }
