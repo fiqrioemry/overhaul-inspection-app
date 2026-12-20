@@ -26,7 +26,7 @@ export class UserService {
     }
   }
 
-  static async createUser(request: CreateUserRequest) {
+  static async createUser(request: CreateUserRequest, actorUserId: string) {
     const existing = await UserRepository.findByEmail(request.email);
     if (existing) {
       throw new HTTPException(409, { message: "Email already exists", cause: "EMAIL_EXISTS" });
@@ -73,7 +73,16 @@ export class UserService {
       await UserRepository.createActivityLog(tx, {
         userId: user.id,
         action: userAction.CREATE_USER,
-        metadata: { email: user.email, role: user.role },
+        metadata: {
+          actorUserId,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          status: user.status,
+          position: request.position ?? null,
+          companyId: request.companyId ?? null,
+          isVerified: request.isVerified,
+        },
       });
 
       return user;
@@ -222,13 +231,21 @@ export class UserService {
     });
   }
 
-  static async updateUserPassword(id: string, request: UpdateUserPasswordRequest) {
+  static async updateUserPassword(id: string, request: UpdateUserPasswordRequest, actorUserId: string) {
     const user = await UserRepository.findById(id);
     if (!user) {
       throw new HTTPException(404, { message: "User not found", cause: "USER_NOT_FOUND" });
     }
     const hashed = await hashPassword(request.password);
-    await UserRepository.updatePassword(id, hashed);
+    await pgsql.$transaction(async (tx: Prisma.TransactionClient) => {
+      await UserRepository.updatePassword(id, hashed, tx);
+      // Never the password itself, only the fact that an admin set a new one.
+      await UserRepository.createActivityLog(tx, {
+        userId: id,
+        action: userAction.UPDATE_PASSWORD,
+        metadata: { actorUserId, email: user.email },
+      });
+    });
   }
 
   static async listUserActivityLogs(id: string, query: ListUserActivityLogQuery) {
@@ -240,8 +257,21 @@ export class UserService {
     const { logs, total } = await UserRepository.findActivityLogsByUserId(id, query);
     const totalPages = total > 0 ? Math.ceil(total / query.limit) : 0;
 
+    // One lookup for every name shown: the owner of each entry and the actor named in its metadata.
+    const actorIdOf = (log: { userId: string; metadata: unknown }) => {
+      const actorUserId = (log.metadata as { actorUserId?: unknown } | null)?.actorUserId;
+      return typeof actorUserId === "string" ? actorUserId : log.userId;
+    };
+    const people = new Map((await UserRepository.findNamesByIds([...new Set(logs.flatMap((l) => [l.userId, actorIdOf(l)]))])).map((u) => [u.id, u]));
+    const items: userActivityLogResponse[] = logs.map(({ userId, ...log }) => ({
+      ...log,
+      metadata: log.metadata as Record<string, any> | null,
+      user: people.get(userId) ?? null,
+      actor: people.get(actorIdOf({ userId, metadata: log.metadata })) ?? null,
+    }));
+
     return {
-      data: logs as userActivityLogResponse[],
+      data: items,
       meta: {
         page: query.page,
         limit: query.limit,
@@ -267,7 +297,7 @@ export class UserService {
       await UserRepository.createActivityLog(tx, {
         userId: id,
         action: userAction.DELETE_USER,
-        metadata: { actorUserId, email: user.email },
+        metadata: { actorUserId, email: user.email, name: user.name, role: user.role },
       });
     });
   }

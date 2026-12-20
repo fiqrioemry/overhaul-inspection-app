@@ -280,8 +280,8 @@ export class UserRepository {
     return result?.passwordHash ?? null;
   }
 
-  static async updatePassword(userId: string, newPasswordHash: string): Promise<void> {
-    await database.user.update({
+  static async updatePassword(userId: string, newPasswordHash: string, tx: Prisma.TransactionClient | null = null): Promise<void> {
+    await (tx ?? database).user.update({
       where: { id: userId },
       data: { passwordHash: newPasswordHash, lastChangePasswordAt: new Date() },
     });
@@ -305,12 +305,14 @@ export class UserRepository {
 
   static async findActivityLogsByUserId(userId: string, query: ListUserActivityLogQuery) {
     const { page, limit } = query;
-    const where: Prisma.UserActivityLogWhereInput = { userId };
+    // Everything that involves this user: what happened to or by them (userId), and what they did to
+    // other users (actorUserId in the metadata of an entry kept under the user it was done to).
+    const where: Prisma.UserActivityLogWhereInput = { OR: [{ userId }, { metadata: { path: ["actorUserId"], equals: userId } }] };
 
     const [logs, total] = await Promise.all([
       database.userActivityLog.findMany({
         where,
-        select: { id: true, action: true, metadata: true, createdAt: true },
+        select: { id: true, userId: true, action: true, metadata: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
@@ -319,6 +321,12 @@ export class UserRepository {
     ]);
 
     return { logs, total };
+  }
+
+  /** Names for audit-log display. Includes soft-deleted users, whose entries must stay readable. */
+  static async findNamesByIds(ids: string[]) {
+    if (ids.length === 0) return [];
+    return database.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } });
   }
 
   static async createActivityLog(tx: Prisma.TransactionClient | null, request: CreateUserActivityLogRequest): Promise<void> {

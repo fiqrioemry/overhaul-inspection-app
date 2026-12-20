@@ -1,5 +1,6 @@
-// Integration tests for user-management audit logging: PATCH /users/:id, PATCH /users/:id/status,
-// and DELETE /users/:id each now write a UserActivityLog entry alongside their mutation.
+// Integration tests for user-management audit logging: POST /users, PATCH /users/:id, PATCH /users/:id/status,
+// PATCH /users/:id/password and DELETE /users/:id each write a UserActivityLog entry alongside their
+// mutation, and GET /users/:id/audit-log lists them with the names of who did what to whom.
 //
 // Run with the local dev database (see server/CLAUDE.md — bun auto-loads .env.local, which
 // points at the wrong DB host; use .env.development instead):
@@ -32,7 +33,10 @@ function buildTestApp(role: RoleEnum, actorId: string) {
     await next();
   });
   app.patch("/users/:id", requirePermission(PERMISSIONS.USER_UPDATE), optionalFile(fileLimit.AVATAR_OPTIONS, "avatar"), UserController.updateUser);
+  app.post("/users", requirePermission(PERMISSIONS.USER_CREATE), UserController.createUser);
+  app.get("/users/:id/audit-log", requirePermission(PERMISSIONS.USER_AUDIT_LOG_READ), UserController.getUserAuditLog);
   app.patch("/users/:id/status", requirePermission(PERMISSIONS.USER_UPDATE), UserController.updateUserStatus);
+  app.patch("/users/:id/password", requirePermission(PERMISSIONS.USER_UPDATE), UserController.updateUserPassword);
   app.delete("/users/:id", requirePermission(PERMISSIONS.USER_DELETE), UserController.deleteUser);
   app.onError(errorHandler);
   return app;
@@ -174,5 +178,129 @@ describe("DELETE /users/:id — audit log", () => {
     expect(res.status).toBe(403);
     const refreshed = await pgsql.user.findUniqueOrThrow({ where: { id: target.id } });
     expect(refreshed.deletedAt).toBeNull();
+  });
+});
+
+describe("POST /users — audit log", () => {
+  test("creating a user writes a create_user entry naming the actor, without the password", async () => {
+    const app = buildTestApp(RoleEnum.ADMIN, actorId);
+    const email = `test-audit-created-${crypto.randomUUID()}@example.test`;
+
+    const res = await app.request("/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name: "Created By Admin", role: RoleEnum.INSPECTOR, position: "QC", isVerified: true, password: "Created-Pass-123!" }),
+    });
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    createdUserIds.push(body.data.id);
+    const log = await latestLog(body.data.id, userAction.CREATE_USER);
+    expect(log!.metadata).toMatchObject({ actorUserId: actorId, email, name: "Created By Admin", role: RoleEnum.INSPECTOR, status: StatusEnum.ACTIVE, position: "QC", companyId: null, isVerified: true });
+    expect(JSON.stringify(log!.metadata)).not.toContain("Created-Pass-123!");
+  });
+
+  test("a duplicate email is a 409 and writes no entry", async () => {
+    const target = await createTargetUser();
+    const app = buildTestApp(RoleEnum.ADMIN, actorId);
+    const before = await pgsql.userActivityLog.count({ where: { action: userAction.CREATE_USER, metadata: { path: ["email"], equals: target.email } } });
+
+    const res = await app.request("/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: target.email, name: "Dup", isVerified: true }) });
+
+    expect(res.status).toBe(409);
+    expect(await pgsql.userActivityLog.count({ where: { action: userAction.CREATE_USER, metadata: { path: ["email"], equals: target.email } } })).toBe(before);
+  });
+});
+
+describe("PATCH /users/:id/password — audit log", () => {
+  test("an admin password change writes an update_user_password entry that never holds the password", async () => {
+    const target = await createTargetUser();
+    const app = buildTestApp(RoleEnum.ADMIN, actorId);
+
+    const res = await app.request(`/users/${target.id}/password`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "Brand-New-Pass-1!", confirmPassword: "Brand-New-Pass-1!" }),
+    });
+
+    expect(res.status).toBe(200);
+    const log = await latestLog(target.id, userAction.UPDATE_PASSWORD);
+    expect(log!.metadata).toEqual({ actorUserId: actorId, email: target.email });
+    expect((await pgsql.user.findUniqueOrThrow({ where: { id: target.id } })).passwordHash).not.toBeNull();
+  });
+
+  test("a rejected password (mismatch) writes no entry", async () => {
+    const target = await createTargetUser();
+    const app = buildTestApp(RoleEnum.ADMIN, actorId);
+
+    const res = await app.request(`/users/${target.id}/password`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "Brand-New-Pass-1!", confirmPassword: "Different-Pass-1!" }),
+    });
+
+    expect(res.ok).toBe(false);
+    expect(await latestLog(target.id, userAction.UPDATE_PASSWORD)).toBeNull();
+  });
+});
+
+describe("GET /users/:id/audit-log", () => {
+  type Item = { action: string; user: { id: string; name: string } | null; actor: { id: string; name: string } | null; metadata: Record<string, any> | null };
+  const superAdmin = buildTestApp(RoleEnum.SUPER_ADMIN, actorId);
+  async function list(app: Hono, id: string): Promise<{ status: number; items: Item[] }> {
+    const res = await app.request(`/users/${id}/audit-log?limit=100`);
+    const body = await res.json();
+    return { status: res.status, items: body.data ?? [] };
+  }
+
+  test("shows what was done to the user, by whom, with names", async () => {
+    const target = await createTargetUser({ name: "Subject User" });
+    await buildTestApp(RoleEnum.ADMIN, actorId).request(`/users/${target.id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: StatusEnum.BANNED }) });
+
+    const { status, items } = await list(superAdmin, target.id);
+
+    expect(status).toBe(200);
+    const entry = items.find((i) => i.action === userAction.UPDATE_STATUS)!;
+    expect(entry.user).toMatchObject({ id: target.id, name: "Subject User" });
+    expect(entry.actor).toMatchObject({ id: actorId, name: "Audit Log Tester" });
+  });
+
+  test("the actor's own page also lists what they did to other users, a deleted one included", async () => {
+    const target = await createTargetUser({ name: "Soon Deleted" });
+    await buildTestApp(RoleEnum.ADMIN, actorId).request(`/users/${target.id}`, { method: "DELETE" });
+
+    // The deleted user's own page is gone (404), but the actor still sees the deletion.
+    expect((await list(superAdmin, target.id)).status).toBe(404);
+    const { items } = await list(superAdmin, actorId);
+    const entry = items.find((i) => i.action === userAction.DELETE_USER && i.metadata?.email === target.email)!;
+    expect(entry.user).toMatchObject({ id: target.id, name: "Soon Deleted" });
+    expect(entry.actor).toMatchObject({ id: actorId });
+  });
+
+  test("an entry of the user's own (no actor in the metadata) names the user as the actor", async () => {
+    const target = await createTargetUser({ name: "Self Actor" });
+    await pgsql.userActivityLog.create({ data: { userId: target.id, action: userAction.LOGIN, metadata: { userAgent: "test" } } });
+
+    const { items } = await list(superAdmin, target.id);
+
+    const entry = items.find((i) => i.action === userAction.LOGIN)!;
+    expect(entry.user?.id).toBe(target.id);
+    expect(entry.actor?.id).toBe(target.id);
+  });
+
+  test("another user's unrelated entries are not listed", async () => {
+    const a = await createTargetUser();
+    const b = await createTargetUser();
+    await pgsql.userActivityLog.create({ data: { userId: b.id, action: userAction.LOGIN, metadata: { userAgent: "only-b" } } });
+
+    const { items } = await list(superAdmin, a.id);
+
+    expect(items.some((i) => i.metadata?.userAgent === "only-b")).toBe(false);
+  });
+
+  test("only SUPER_ADMIN may read it", async () => {
+    const target = await createTargetUser();
+    expect((await list(buildTestApp(RoleEnum.ADMIN, actorId), target.id)).status).toBe(403);
+    expect((await list(buildTestApp(RoleEnum.USER, actorId), target.id)).status).toBe(403);
   });
 });

@@ -66,11 +66,17 @@ type createUserData = {
   isVerified: boolean;
 };
 
+type auditLogUser = { id: string; name: string; email: string };
+
 type userActivityLogResponse = {
   id: string;
   action: string;
   metadata: Record<string, any> | null;
   createdAt: Date;
+  // The user the entry is kept under (who it was done to, or who did it when it is their own).
+  user: auditLogUser | null;
+  // Who performed it: metadata.actorUserId when set, otherwise the user above.
+  actor: auditLogUser | null;
 };
 
 type paginationMeta = {

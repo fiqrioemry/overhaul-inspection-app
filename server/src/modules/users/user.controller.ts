@@ -8,7 +8,7 @@ import { fileErrorCode, fileErrorMessage } from "@/config/constant/file.constant
 export class UserController {
   static async createUser(c: Context) {
     const request = createUserRequest.parse(await c.req.json());
-    const response = await UserService.createUser(request);
+    const response = await UserService.createUser(request, c.get("user").userId);
     return responseCreated(c, userSuccessMessage.CREATE_USER_SUCCESS, response);
   }
 
@@ -63,7 +63,7 @@ export class UserController {
   static async updateUserPassword(c: Context) {
     const id = c.req.param("id");
     const request = updateUserPasswordRequest.parse(await c.req.json());
-    await UserService.updateUserPassword(id, request);
+    await UserService.updateUserPassword(id, request, c.get("user").userId);
     return responseOK(c, userSuccessMessage.UPDATE_USER_PASSWORD_SUCCESS);
   }
 
