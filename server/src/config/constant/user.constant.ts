@@ -32,6 +32,7 @@ const userAction = {
   UPDATE_AVATAR: "update_avatar",
   UPDATE_PROFILE: "update_profile",
   UPDATE_STATUS: "update_status",
+  UPDATE_PASSWORD: "update_user_password",
   DELETE_USER: "delete_user",
 };
 
