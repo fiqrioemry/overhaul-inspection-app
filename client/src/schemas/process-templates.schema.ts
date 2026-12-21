@@ -30,14 +30,6 @@ export type CreateProcessTemplateFormValues = z.infer<typeof createProcessTempla
 export const updateProcessTemplateSchema = createProcessTemplateSchema.partial();
 export type UpdateProcessTemplateFormValues = z.infer<typeof updateProcessTemplateSchema>;
 
-export const addCriteriaToTemplateSchema = z.object({
-  criteriaId: z.string().min(1, "Criteria is required"),
-  sequenceOrder: z.number().int(),
-  isRequired: z.boolean(),
-});
-
-export type AddCriteriaToTemplateFormValues = z.infer<typeof addCriteriaToTemplateSchema>;
-
 export const addDependencySchema = z.object({
   dependsOnId: z.string().min(1, "Process is required"),
   requiredStatus: z.enum(["COMPLETED"]),

@@ -1,49 +1,25 @@
 // src/schemas/acceptance-criteria.schema.ts
 import { z } from "zod";
 
-export const ACCEPTANCE_TYPE_OPTIONS = [
-  { label: "Pass / Fail", value: "PASS_FAIL" },
-  { label: "Numeric Min", value: "NUMERIC_MIN" },
-  { label: "Numeric Max", value: "NUMERIC_MAX" },
-  { label: "Numeric Range", value: "NUMERIC_RANGE" },
-  { label: "Text", value: "TEXT" },
-  { label: "Dependency", value: "DEPENDENCY" },
-];
-
-export const SEVERITY_OPTIONS = [
-  { label: "Critical", value: "CRITICAL" },
-  { label: "Major", value: "MAJOR" },
-  { label: "Minor", value: "MINOR" },
-  { label: "Observation", value: "OBSERVATION" },
-];
-
-export const ACCEPTANCE_CRITERIA_STATUS_OPTIONS = [
-  { label: "Active", value: "ACTIVE" },
-  { label: "Inactive", value: "INACTIVE" },
-];
-
-const criteriaBaseSchema = z.object({
-  code: z.string().min(1, "Code is required"),
-  name: z.string().min(1, "Name is required"),
-  description: z.string().optional(),
-  acceptanceType: z.enum(["PASS_FAIL", "NUMERIC_MIN", "NUMERIC_MAX", "NUMERIC_RANGE", "TEXT", "DEPENDENCY"], {
-    error: "Acceptance type is required",
-  }),
-  minValue: z.number().optional(),
-  maxValue: z.number().optional(),
-  unit: z.string().optional(),
-  acceptanceText: z.string().optional(),
-  method: z.string().optional(),
-  tools: z.string().optional(),
-  isCountable: z.boolean(),
-  isRequired: z.boolean(),
-  severity: z.string().optional(),
-  status: z.enum(["ACTIVE", "INACTIVE"]),
+export const acceptanceCriteriaSchema = z.object({
+  processTemplateId: z.string().min(1, "Process is required"),
+  code: z.string().trim().min(1, "Code is required").max(50, "Code is too long"),
+  name: z.string().trim().min(2, "Name is required").max(300, "Name is too long"),
+  scope: z.string().trim().min(1, "Scope is required").max(300, "Scope is too long"),
 });
 
-export const createAcceptanceCriteriaSchema = criteriaBaseSchema;
+export type AcceptanceCriteriaFormValues = z.infer<typeof acceptanceCriteriaSchema>;
 
-export type CreateAcceptanceCriteriaFormValues = z.infer<typeof createAcceptanceCriteriaSchema>;
+/** Select value that stands for "no reference document". */
+export const NO_REFERENCE_DOCUMENT = "__none__";
 
-export const updateAcceptanceCriteriaSchema = criteriaBaseSchema.partial();
-export type UpdateAcceptanceCriteriaFormValues = z.infer<typeof updateAcceptanceCriteriaSchema>;
+export const acceptanceReferenceSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(200, "Name is too long"),
+  referenceNo: z.string().trim().min(1, "Reference number is required").max(300, "Reference number is too long"),
+  condition: z.string().trim().max(300, "Condition is too long"),
+  requirement: z.string().trim().min(1, "Requirement is required").max(1000, "Requirement is too long"),
+  remarks: z.string().trim().max(1000, "Remarks are too long"),
+  referenceDocumentId: z.string(),
+});
+
+export type AcceptanceReferenceFormValues = z.infer<typeof acceptanceReferenceSchema>;

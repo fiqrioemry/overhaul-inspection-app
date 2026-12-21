@@ -46,6 +46,7 @@ export const PERMISSIONS = {
   ACCEPTANCE_CRITERIA_CREATE: "acceptance_criteria.create",
   ACCEPTANCE_CRITERIA_READ: "acceptance_criteria.read",
   ACCEPTANCE_CRITERIA_UPDATE: "acceptance_criteria.update",
+  ACCEPTANCE_CRITERIA_DELETE: "acceptance_criteria.delete",
 
   REFERENCE_DOCUMENT_CREATE: "reference_document.create",
   REFERENCE_DOCUMENT_READ: "reference_document.read",

@@ -11,6 +11,8 @@ export interface ProcessTemplate {
   isOptional: boolean;
   applicabilityRule: string | null;
   isActive: boolean;
+  /** The acceptance criteria of this process (1:1), or null while it has none. */
+  acceptanceCriteria: { id: string; code: string; name: string; scope: string } | null;
   createdAt: string;
 }
 

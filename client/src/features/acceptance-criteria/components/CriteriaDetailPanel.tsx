@@ -1,66 +1,79 @@
 // src/features/acceptance-criteria/components/CriteriaDetailPanel.tsx
-import StatusBadge from "@/components/common/StatusBadge";
-import type { AcceptanceCriteria } from "@/features/acceptance-criteria/acceptance-criteria.api";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import ErrorState from "@/components/common/ErrorState";
+import LoadingState from "@/components/common/LoadingState";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
+import PermissionGate from "@/components/common/PermissionGate";
+import { PERMISSIONS } from "@/constants/permission.constant";
+import AcceptanceReferenceCard from "@/features/acceptance-criteria/components/AcceptanceReferenceCard";
+import AcceptanceReferenceFormDialog from "@/features/acceptance-criteria/components/AcceptanceReferenceFormDialog";
+import { useAcceptanceCriteriaById, useDeleteAcceptanceReference } from "@/features/acceptance-criteria/acceptance-criteria.query";
+import type { AcceptanceReference } from "@/features/acceptance-criteria/acceptance-criteria.api";
 
 interface CriteriaDetailPanelProps {
-  criteria: AcceptanceCriteria;
+  criteriaId: string;
 }
 
-export default function CriteriaDetailPanel({ criteria }: CriteriaDetailPanelProps) {
+// The references (standards / drawings) of one criteria, each with its requirement and field photos.
+export default function CriteriaDetailPanel({ criteriaId }: CriteriaDetailPanelProps) {
+  const { data, isLoading, isError, refetch } = useAcceptanceCriteriaById(criteriaId);
+  const deleteMutation = useDeleteAcceptanceReference(criteriaId);
+  const [formOpen, setFormOpen] = useState(false);
+  const [selected, setSelected] = useState<AcceptanceReference | undefined>();
+  const [deleteTarget, setDeleteTarget] = useState<AcceptanceReference | undefined>();
+
+  function openCreate() {
+    setSelected(undefined);
+    setFormOpen(true);
+  }
+
+  function openEdit(reference: AcceptanceReference) {
+    setSelected(reference);
+    setFormOpen(true);
+  }
+
+  if (isLoading) return <LoadingState />;
+  if (isError || !data) return <ErrorState message="Failed to load references." onRetry={() => refetch()} />;
+
   return (
-    <div className="grid grid-cols-2 gap-4 text-sm">
-      <div>
-        <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Code</p>
-        <p className="font-mono font-medium">{criteria.code}</p>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          References ({data.references.length}) — the standards or drawings that state this requirement.
+        </p>
+        <PermissionGate permission={PERMISSIONS.ACCEPTANCE_CRITERIA_UPDATE}>
+          <Button size="sm" onClick={openCreate}>
+            <Plus /> Add Reference
+          </Button>
+        </PermissionGate>
       </div>
-      <div>
-        <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Status</p>
-        <StatusBadge status={criteria.status} />
-      </div>
-      <div>
-        <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Acceptance Type</p>
-        <p>{criteria.acceptanceType}</p>
-      </div>
-      <div>
-        <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Required</p>
-        <p>{criteria.isRequired ? "Yes" : "No"}</p>
-      </div>
-      {criteria.method && (
-        <div>
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Method</p>
-          <p>{criteria.method}</p>
+
+      {data.references.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No references yet.</p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {data.references.map((reference) => (
+            <AcceptanceReferenceCard key={reference.id} criteriaId={criteriaId} reference={reference} onEdit={openEdit} onDelete={setDeleteTarget} />
+          ))}
         </div>
       )}
-      {criteria.tools && (
-        <div>
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Tools</p>
-          <p>{criteria.tools}</p>
-        </div>
-      )}
-      {criteria.minValue !== null && (
-        <div>
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Min Value</p>
-          <p>{criteria.minValue} {criteria.unit}</p>
-        </div>
-      )}
-      {criteria.maxValue !== null && (
-        <div>
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Max Value</p>
-          <p>{criteria.maxValue} {criteria.unit}</p>
-        </div>
-      )}
-      {criteria.acceptanceText && (
-        <div className="col-span-2">
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Acceptance Text</p>
-          <p>{criteria.acceptanceText}</p>
-        </div>
-      )}
-      {criteria.description && (
-        <div className="col-span-2">
-          <p className="text-muted-foreground text-xs uppercase tracking-wide mb-1">Description</p>
-          <p className="text-muted-foreground">{criteria.description}</p>
-        </div>
-      )}
+
+      <AcceptanceReferenceFormDialog open={formOpen} onOpenChange={setFormOpen} criteriaId={criteriaId} reference={selected} />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(undefined);
+        }}
+        title="Delete Reference"
+        description={`Delete "${deleteTarget?.name}" and its photos? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(undefined) })}
+      />
     </div>
   );
 }
