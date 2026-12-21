@@ -145,7 +145,6 @@ export default function AcceptanceCriteriaPage() {
                     <th className="px-4 py-3 text-left font-medium w-8"></th>
                     <th className="px-4 py-3 text-left font-medium">Code</th>
                     <th className="px-4 py-3 text-left font-medium">Name</th>
-                    <th className="px-4 py-3 text-left font-medium">Type</th>
                     <th className="px-4 py-3 text-left font-medium">Required</th>
                     <th className="px-4 py-3 text-left font-medium">Status</th>
                     <th className="px-4 py-3 text-right font-medium">Actions</th>
@@ -158,7 +157,6 @@ export default function AcceptanceCriteriaPage() {
                         <td className="px-4 py-3 text-muted-foreground">{expandedId === criteria.id ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</td>
                         <td className="px-4 py-3 font-mono text-xs font-medium">{criteria.code}</td>
                         <td className="px-4 py-3 max-w-xs truncate">{criteria.name}</td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{criteria.acceptanceType}</td>
                         <td className="px-4 py-3">
                           {criteria.isRequired ? (
                             <Badge variant="secondary" className="text-xs">
@@ -188,7 +186,7 @@ export default function AcceptanceCriteriaPage() {
                       </tr>
                       {expandedId === criteria.id && (
                         <tr key={`${criteria.id}-detail`}>
-                          <td colSpan={7} className="bg-muted/10 px-8 py-4">
+                          <td colSpan={6}className="bg-muted/10 px-8 py-4">
                             <CriteriaDetailPanel criteria={criteria} />
                           </td>
                         </tr>
