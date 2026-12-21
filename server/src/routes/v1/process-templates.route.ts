@@ -13,10 +13,6 @@ processTemplates.get("/:id", protect, requirePermission(PERMISSIONS.MASTER_PROCE
 processTemplates.patch("/:id", protect, requirePermission(PERMISSIONS.MASTER_PROCESS_UPDATE), ctrl.updateTemplate);
 processTemplates.delete("/:id", protect, requirePermission(PERMISSIONS.MASTER_PROCESS_DELETE), ctrl.deleteTemplate);
 
-// Nested criteria mapping
-processTemplates.post("/:id/criteria", protect, requirePermission(PERMISSIONS.MASTER_PROCESS_UPDATE), ctrl.addCriteria);
-processTemplates.get("/:id/criteria", protect, requirePermission(PERMISSIONS.MASTER_PROCESS_READ), ctrl.listCriteria);
-
 // Nested dependency mapping
 processTemplates.post("/:id/dependencies", protect, requirePermission(PERMISSIONS.PROCESS_DEPENDENCY_CREATE), ctrl.addDependency);
 processTemplates.get("/:id/dependencies", protect, requirePermission(PERMISSIONS.PROCESS_DEPENDENCY_READ), ctrl.listDependencies);

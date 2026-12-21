@@ -75,6 +75,8 @@ export class FileRepository {
         inspectionRequestAttachments: { none: { deletedAt: null } },
         testRecordAttachments: { none: { deletedAt: null } },
         referenceDocuments: { none: { deletedAt: null } },
+        // Photo rows are hard-deleted when removed, so any row left still uses the file.
+        acceptanceReferencePhotos: { none: {} },
         avatarOfUser: null,
         logoOfCompany: null,
       },

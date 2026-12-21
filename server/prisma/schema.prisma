@@ -62,30 +62,6 @@ enum CompanyType {
   CONTRACTOR
 }
 
-// ─── Master Data Status / Document ───────────────────────────────────────────
-
-enum MasterDataStatus {
-  DRAFT
-  ACTIVE
-  ARCHIVED
-}
-
-enum AcceptanceType {
-  PASS_FAIL
-  NUMERIC_MIN
-  NUMERIC_MAX
-  NUMERIC_RANGE
-  TEXT
-  DEPENDENCY
-}
-
-enum CriteriaSeverity {
-  CRITICAL
-  MAJOR
-  MINOR
-  OBSERVATION
-}
-
 // ─── Domain Enums ────────────────────────────────────────────────────────────
 
 enum ProcessType {
@@ -336,6 +312,7 @@ model FileStorage {
   inspectionRequestAttachments InspectionRequestAttachment[]
   testRecordAttachments        TestRecordAttachment[]
   referenceDocuments           ReferenceDocument[]
+  acceptanceReferencePhotos    AcceptanceReferencePhoto[]
 
   @@index([isUsed, createdAt])
   @@map("file_storages")
@@ -415,7 +392,8 @@ model ReferenceDocument {
   updatedAt     DateTime  @updatedAt @map("updated_at")
   deletedAt     DateTime? @map("deleted_at")
 
-  fileStorage FileStorage? @relation(fields: [fileStorageId], references: [id], onDelete: Restrict)
+  fileStorage          FileStorage?          @relation(fields: [fileStorageId], references: [id], onDelete: Restrict)
+  acceptanceReferences AcceptanceReference[]
 
   @@index([name])
   @@index([fileStorageId])
@@ -423,33 +401,65 @@ model ReferenceDocument {
   @@map("reference_documents")
 }
 
+// What an inspector must check for one process template (1:1). The actual requirement values live in its
+// references: the same check (e.g. bottom plate overlap) is stated differently by API 650 and by a project drawing.
+// Rows are hard-deleted (references and photos cascade), so the 1:1 / code uniqueness is always free to reuse.
 model AcceptanceCriteria {
-  id             String           @id @default(cuid())
-  code           String           @unique
-  name           String
-  description    String?
-  acceptanceType AcceptanceType   @map("acceptance_type")
-  operator       String?
-  minValue       Float?           @map("min_value")
-  maxValue       Float?           @map("max_value")
-  unit           String?
-  acceptanceText String?          @map("acceptance_text")
-  method         String?
-  tools          String?
-  isRequired     Boolean          @default(true) @map("is_required")
-  severity       CriteriaSeverity @default(MAJOR)
-  status         MasterDataStatus @default(DRAFT)
-  createdAt      DateTime         @default(now()) @map("created_at")
-  updatedAt      DateTime         @updatedAt @map("updated_at")
-  deletedAt      DateTime?        @map("deleted_at")
+  id                String   @id @default(cuid())
+  processTemplateId String   @unique @map("process_template_id")
+  code              String   @unique
+  name              String
+  scope             String
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
-  processCriteria ProcessCriteriaTemplate[]
+  processTemplate ProcessTemplate       @relation(fields: [processTemplateId], references: [id], onDelete: Restrict)
+  references      AcceptanceReference[]
 
-  @@index([code])
-  @@index([acceptanceType])
-  @@index([status])
-  @@index([deletedAt])
   @@map("acceptance_criteria")
+}
+
+// One source of a requirement: a standard or drawing, its full reference number, the condition it applies to
+// (e.g. "Single-welded lap joint") and the requirement itself, with optional field photos and a reference document.
+model AcceptanceReference {
+  id                   String   @id @default(cuid())
+  acceptanceCriteriaId String   @map("acceptance_criteria_id")
+  name                 String
+  referenceNo          String   @map("reference_no")
+  condition            String?
+  requirement          String
+  remarks              String?
+  referenceDocumentId  String?  @map("reference_document_id")
+  sortOrder            Int      @default(0) @map("sort_order")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  criteria          AcceptanceCriteria         @relation(fields: [acceptanceCriteriaId], references: [id], onDelete: Cascade)
+  referenceDocument ReferenceDocument?         @relation(fields: [referenceDocumentId], references: [id], onDelete: SetNull)
+  photos            AcceptanceReferencePhoto[]
+
+  @@index([acceptanceCriteriaId])
+  @@index([referenceDocumentId])
+  @@map("acceptance_references")
+}
+
+// Photo of how the requirement is applied in the field. Rows are hard-deleted; the file is flagged unused so the
+// cleanup worker reclaims it.
+model AcceptanceReferencePhoto {
+  id                    String   @id @default(cuid())
+  acceptanceReferenceId String   @map("acceptance_reference_id")
+  fileStorageId         String   @map("file_storage_id")
+  caption               String?
+  sortOrder             Int      @default(0) @map("sort_order")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  reference   AcceptanceReference @relation(fields: [acceptanceReferenceId], references: [id], onDelete: Cascade)
+  fileStorage FileStorage         @relation(fields: [fileStorageId], references: [id], onDelete: Restrict)
+
+  @@index([acceptanceReferenceId])
+  @@index([fileStorageId])
+  @@map("acceptance_reference_photos")
 }
 
 model ProcessTemplate {
@@ -464,35 +474,16 @@ model ProcessTemplate {
   updatedAt         DateTime    @updatedAt @map("updated_at")
   deletedAt         DateTime?   @map("deleted_at")
 
-  processCriteria ProcessCriteriaTemplate[]
-  dependants      ProcessDependency[]       @relation("DependantProcess")
-  dependencies    ProcessDependency[]       @relation("RequiredProcess")
-  tankProcesses   TankProcess[]
+  acceptanceCriteria AcceptanceCriteria?
+  dependants         ProcessDependency[] @relation("DependantProcess")
+  dependencies       ProcessDependency[] @relation("RequiredProcess")
+  tankProcesses      TankProcess[]
 
   @@index([type])
   @@index([sequenceOrder])
   @@index([isActive])
   @@index([deletedAt])
   @@map("process_templates")
-}
-
-model ProcessCriteriaTemplate {
-  id                String   @id @default(cuid())
-  processTemplateId String   @map("process_template_id")
-  criteriaId        String   @map("criteria_id")
-  sequenceOrder     Int      @default(0) @map("sequence_order")
-  isRequired        Boolean  @default(true) @map("is_required")
-  applicabilityRule String?  @map("applicability_rule")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-
-  processTemplate ProcessTemplate    @relation(fields: [processTemplateId], references: [id], onDelete: Cascade)
-  criteria        AcceptanceCriteria @relation(fields: [criteriaId], references: [id], onDelete: Restrict)
-
-  @@unique([processTemplateId, criteriaId])
-  @@index([processTemplateId])
-  @@index([criteriaId])
-  @@map("process_criteria_templates")
 }
 
 model ProcessDependency {

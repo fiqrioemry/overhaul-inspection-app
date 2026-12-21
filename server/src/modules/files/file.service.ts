@@ -10,7 +10,7 @@ import { FileRepository } from "@/modules/files/file.repository";
 import { processFile, processImage, processInspectionAttachment, processLogo, type AspectRatio, type CropRect } from "@/utils/file-processing";
 import type { ImageProcessMode } from "@/modules/files/file.types";
 
-const INSPECTION_ATTACHMENT_MODULES = new Set(["DAILY_REPORT", "TEST_RECORD", "INSPECTION_REQUEST", "TANK"]);
+const INSPECTION_ATTACHMENT_MODULES = new Set(["DAILY_REPORT", "TEST_RECORD", "INSPECTION_REQUEST", "TANK", "ACCEPTANCE_REFERENCE"]);
 // Drawings, maps and reference documents are stored byte-for-byte: re-encoding a scan to a 1920px webp (or an avatar
 // crop) would make its fine print unreadable.
 const ORIGINAL_BYTES_MODULES = new Set(["TANK_DOCUMENT", "REFERENCE_DOCUMENT"]);

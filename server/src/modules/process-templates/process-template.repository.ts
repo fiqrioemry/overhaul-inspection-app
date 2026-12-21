@@ -1,11 +1,9 @@
 import { Prisma } from "generated/prisma";
 import { pgsql as database } from "@/lib/database";
 import {
-  AddProcessCriteriaRequest,
   AddProcessDependencyRequest,
   CreateProcessTemplateRequest,
   ListProcessTemplatesQuery,
-  UpdateProcessCriteriaRequest,
   UpdateProcessDependencyRequest,
   UpdateProcessTemplateRequest,
 } from "@/modules/process-templates/process-template.schema";
@@ -20,20 +18,7 @@ const templateSelect = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
-} as const;
-
-const processCriteriaSelect = {
-  id: true,
-  processTemplateId: true,
-  criteriaId: true,
-  sequenceOrder: true,
-  isRequired: true,
-  applicabilityRule: true,
-  createdAt: true,
-  updatedAt: true,
-  criteria: {
-    select: { id: true, code: true, name: true, acceptanceType: true, severity: true },
-  },
+  acceptanceCriteria: { select: { id: true, code: true, name: true, scope: true } },
 } as const;
 
 const dependencySelect = {
@@ -70,10 +55,6 @@ export class ProcessTemplateRepository {
       where: { id, deletedAt: null },
       select: {
         ...templateSelect,
-        processCriteria: {
-          select: processCriteriaSelect,
-          orderBy: { sequenceOrder: "asc" },
-        },
         dependants: {
           select: dependencySelect,
         },
@@ -125,58 +106,6 @@ export class ProcessTemplateRepository {
       where: { id, deletedAt: null },
       data: { deletedAt: new Date() },
     });
-  }
-
-  // Process criteria template
-  static async addCriteria(processTemplateId: string, data: AddProcessCriteriaRequest) {
-    return database.processCriteriaTemplate.create({
-      data: {
-        processTemplateId,
-        criteriaId: data.criteriaId,
-        sequenceOrder: data.sequenceOrder,
-        isRequired: data.isRequired,
-        applicabilityRule: data.applicabilityRule ?? null,
-      },
-      select: processCriteriaSelect,
-    });
-  }
-
-  static async findCriteriaMapping(processTemplateId: string, criteriaId: string) {
-    return database.processCriteriaTemplate.findUnique({
-      where: { processTemplateId_criteriaId: { processTemplateId, criteriaId } },
-      select: { id: true },
-    });
-  }
-
-  static async findCriteriaMappingById(id: string) {
-    return database.processCriteriaTemplate.findUnique({
-      where: { id },
-      select: { id: true, processTemplateId: true },
-    });
-  }
-
-  static async listCriteria(processTemplateId: string) {
-    return database.processCriteriaTemplate.findMany({
-      where: { processTemplateId },
-      select: processCriteriaSelect,
-      orderBy: { sequenceOrder: "asc" },
-    });
-  }
-
-  static async updateCriteriaMapping(id: string, data: UpdateProcessCriteriaRequest) {
-    return database.processCriteriaTemplate.update({
-      where: { id },
-      data: {
-        ...(data.sequenceOrder !== undefined && { sequenceOrder: data.sequenceOrder }),
-        ...(data.isRequired !== undefined && { isRequired: data.isRequired }),
-        ...(data.applicabilityRule !== undefined && { applicabilityRule: data.applicabilityRule }),
-      },
-      select: processCriteriaSelect,
-    });
-  }
-
-  static async deleteCriteriaMapping(id: string) {
-    return database.processCriteriaTemplate.delete({ where: { id } });
   }
 
   // Process dependency

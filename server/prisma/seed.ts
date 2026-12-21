@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "../generated/prisma";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { RoleEnum, StatusEnum, CompanyType, MasterDataStatus, AcceptanceType, CriteriaSeverity, ProcessType, ProcessStatusEnum, InspectionRequestTypeEnum } from "../generated/prisma";
+import { RoleEnum, StatusEnum, CompanyType, ProcessType, ProcessStatusEnum, InspectionRequestTypeEnum } from "../generated/prisma";
 import { hashPassword } from "../src/utils/hash";
 
 const adapter = new PrismaPg({
@@ -61,124 +61,6 @@ const companyPersonnel = [
   { email: "bayu.ade.wijaya@bki.co.id", name: "Bayu Ade Wijaya", role: RoleEnum.INSPECTOR, position: "Welding Inspector", companyName: "PT Biro Klasifikasi Indonesia" },
 ];
 
-// ─── Batch 2: Acceptance Criteria ────────────────────────────────────────────
-
-const acceptanceCriteriaData = [
-  {
-    code: "AC-VIS-001",
-    name: "Visual weld — bebas slag dan kotoran",
-    description: "Permukaan las harus bersih dari slag, kotoran, dan kontaminan lain.",
-    acceptanceType: AcceptanceType.PASS_FAIL,
-    isRequired: true,
-    severity: CriteriaSeverity.CRITICAL,
-    method: "Visual Inspection",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-VIS-002",
-    name: "Visual weld — bebas spatter berlebih",
-    description: "Permukaan las tidak boleh memiliki percikan las (spatter) yang berlebihan.",
-    acceptanceType: AcceptanceType.PASS_FAIL,
-    isRequired: true,
-    severity: CriteriaSeverity.MAJOR,
-    method: "Visual Inspection",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-VIS-003",
-    name: "Visual weld — tidak ada undercut berlebih",
-    description: "Undercut pada las tidak boleh melebihi 0.8 mm atau 10% dari ketebalan pelat.",
-    acceptanceType: AcceptanceType.PASS_FAIL,
-    isRequired: true,
-    severity: CriteriaSeverity.CRITICAL,
-    method: "Visual Inspection",
-    tools: "Weld gauge",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-DIM-001",
-    name: "Overlap pelat dasar minimum 50 mm",
-    description: "Jarak overlap antar pelat dasar (bottom plate) tidak boleh kurang dari 50 mm.",
-    acceptanceType: AcceptanceType.NUMERIC_MIN,
-    minValue: 50,
-    unit: "mm",
-    operator: ">=",
-    isRequired: true,
-    severity: CriteriaSeverity.CRITICAL,
-    method: "Measurement",
-    tools: "Measuring tape",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-DIM-002",
-    name: "Celah annular plate minimum 8 mm",
-    description: "Celah antara annular plate dan shell plate tidak boleh kurang dari 8 mm.",
-    acceptanceType: AcceptanceType.NUMERIC_MIN,
-    minValue: 8,
-    unit: "mm",
-    operator: ">=",
-    isRequired: true,
-    severity: CriteriaSeverity.MAJOR,
-    method: "Measurement",
-    tools: "Measuring tape, feeler gauge",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-DIM-003",
-    name: "Peaking (out-of-roundness) maksimum 13 mm",
-    description: "Deformasi bentuk kerucut (peaking) pada shell tidak boleh melebihi 13 mm.",
-    acceptanceType: AcceptanceType.NUMERIC_MAX,
-    maxValue: 13,
-    unit: "mm",
-    operator: "<=",
-    isRequired: true,
-    severity: CriteriaSeverity.MAJOR,
-    method: "Measurement",
-    tools: "Peaking jig, measuring tape",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-DIM-004",
-    name: "Banding (out-of-plumb) maksimum 13 mm",
-    description: "Deformasi bentuk gelombang (banding) pada shell tidak boleh melebihi 13 mm.",
-    acceptanceType: AcceptanceType.NUMERIC_MAX,
-    maxValue: 13,
-    unit: "mm",
-    operator: "<=",
-    isRequired: true,
-    severity: CriteriaSeverity.MAJOR,
-    method: "Measurement",
-    tools: "Banding jig, measuring tape",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-DIM-005",
-    name: "Gap butt weld 1.5–3.0 mm",
-    description: "Celah sambungan butt weld harus berada dalam rentang 1.5 mm hingga 3.0 mm.",
-    acceptanceType: AcceptanceType.NUMERIC_RANGE,
-    minValue: 1.5,
-    maxValue: 3.0,
-    unit: "mm",
-    operator: "between",
-    isRequired: true,
-    severity: CriteriaSeverity.CRITICAL,
-    method: "Measurement",
-    tools: "Weld gauge, feeler gauge",
-    status: MasterDataStatus.ACTIVE,
-  },
-  {
-    code: "AC-TST-001",
-    name: "Hasil uji kebocoran / tekanan — lulus",
-    description: "Pengujian tekanan atau kebocoran harus menunjukkan hasil LULUS tanpa tanda-tanda kebocoran.",
-    acceptanceType: AcceptanceType.PASS_FAIL,
-    isRequired: true,
-    severity: CriteriaSeverity.CRITICAL,
-    method: "Pneumatic / Hydrostatic test",
-    tools: "Pressure gauge, soapy water",
-    status: MasterDataStatus.ACTIVE,
-  },
-];
-
 // ─── Batch 2: Process Templates ───────────────────────────────────────────────
 
 // `key` is seed-local only (it links the criteria / dependency maps below); it is not stored.
@@ -189,10 +71,21 @@ const processTemplatesData = [
   { key: "PT-016", name: "Commissioning dan Serah Terima", type: ProcessType.COMMISSIONING, sequenceOrder: 16, isOptional: false },
 ];
 
-// Criteria to map per process (key -> criteria codes)
-const processCriteriaMappings: Record<string, string[]> = {
-  "PT-011": ["AC-TST-001"],
-  "PT-012": ["AC-TST-001"],
+// Acceptance criteria per process (key -> criteria), 1:1. Each criteria lists the references (standard / drawing)
+// that state its requirement.
+const acceptanceCriteriaData: Record<string, { code: string; name: string; scope: string; references: { name: string; referenceNo: string; condition?: string; requirement: string }[] }> = {
+  "PT-011": {
+    code: "AC-TST-011",
+    name: "Hasil uji tekanan steam coil — lulus",
+    scope: "Steam coil pipe",
+    references: [{ name: "Project specification", referenceNo: "As per approved procedure / project specification", requirement: "Pengujian tekanan harus menunjukkan hasil LULUS tanpa tanda-tanda kebocoran." }],
+  },
+  "PT-012": {
+    code: "AC-TST-012",
+    name: "Hasil uji tekanan inlet/outlet pipe — lulus",
+    scope: "Inlet/outlet pipe",
+    references: [{ name: "Project specification", referenceNo: "As per approved procedure / project specification", requirement: "Pengujian tekanan harus menunjukkan hasil LULUS tanpa tanda-tanda kebocoran." }],
+  },
 };
 
 // Process dependencies: key -> [required key]. Only between the seeded templates.
@@ -391,17 +284,6 @@ async function main() {
     console.log(`  ✅ ${user.role}: ${user.name} — ${personnel.position} @ ${personnel.companyName}`);
   }
 
-  // ── Batch 2: Acceptance Criteria ────────────────────────────────
-  console.log("\n📋 Seeding acceptance criteria...");
-  const criteriaMap: Record<string, string> = {};
-  for (const ac of acceptanceCriteriaData) {
-    const existing = await prisma.acceptanceCriteria.findUnique({ where: { code: ac.code } });
-    const created = existing ? await prisma.acceptanceCriteria.update({ where: { id: existing.id }, data: { name: ac.name, status: ac.status } }) : await prisma.acceptanceCriteria.create({ data: ac });
-    criteriaMap[ac.code] = created.id;
-
-    console.log(`  ✅ [${created.code}] ${created.name}`);
-  }
-
   // ── Batch 2: Process Templates ───────────────────────────────────────────────
   console.log("\n⚙️  Seeding process templates...");
   const processMap: Record<string, string> = {};
@@ -412,24 +294,24 @@ async function main() {
     console.log(`  ✅ [${key}] ${created.name}`);
   }
 
-  // ── Batch 2: Process Criteria Mappings ───────────────────────────────────────
-  console.log("\n🔗 Seeding process criteria mappings...");
-  for (const [processCode, criteriaCodes] of Object.entries(processCriteriaMappings)) {
-    const processId = processMap[processCode];
-    if (!processId) continue;
-    for (let i = 0; i < criteriaCodes.length; i++) {
-      const criteriaId = criteriaMap[criteriaCodes[i]];
-      if (!criteriaId) continue;
-      const existing = await prisma.processCriteriaTemplate.findUnique({
-        where: { processTemplateId_criteriaId: { processTemplateId: processId, criteriaId } },
+  // ── Batch 2: Acceptance Criteria (1:1 per process, with references) ──────────
+  console.log("\n📋 Seeding acceptance criteria...");
+  for (const [processCode, ac] of Object.entries(acceptanceCriteriaData)) {
+    const processTemplateId = processMap[processCode];
+    if (!processTemplateId) continue;
+    const criteria = await prisma.acceptanceCriteria.upsert({
+      where: { processTemplateId },
+      update: { name: ac.name, scope: ac.scope },
+      create: { processTemplateId, code: ac.code, name: ac.name, scope: ac.scope },
+    });
+    // References are only created for a criteria that has none, so edits made in the app survive a re-seed.
+    const existingReferences = await prisma.acceptanceReference.count({ where: { acceptanceCriteriaId: criteria.id } });
+    if (existingReferences === 0) {
+      await prisma.acceptanceReference.createMany({
+        data: ac.references.map((r, i) => ({ acceptanceCriteriaId: criteria.id, name: r.name, referenceNo: r.referenceNo, condition: r.condition ?? null, requirement: r.requirement, sortOrder: i })),
       });
-      if (!existing) {
-        await prisma.processCriteriaTemplate.create({
-          data: { processTemplateId: processId, criteriaId, sequenceOrder: i + 1 },
-        });
-      }
     }
-    console.log(`  ✅ ${processCode}: ${criteriaCodes.length} criteria mapped`);
+    console.log(`  ✅ [${criteria.code}] ${criteria.name} (${ac.references.length} reference)`);
   }
 
   // ── Batch 2: Process Dependencies ────────────────────────────────────────────

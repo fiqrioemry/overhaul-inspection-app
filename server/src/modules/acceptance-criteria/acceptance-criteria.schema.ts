@@ -1,51 +1,68 @@
 import { z } from "zod";
-import { AcceptanceType, CriteriaSeverity, MasterDataStatus } from "generated/prisma";
+
+export const MAX_PHOTOS_PER_REFERENCE = 10;
+
+// Optional text: "" and null both clear the value, undefined leaves it alone.
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v === null || v === "" ? null : v));
+
+const code = z.string().trim().min(1).max(50);
+const name = z.string().trim().min(2).max(300);
+const scope = z.string().trim().min(1).max(300);
 
 export const createAcceptanceCriteriaRequest = z.object({
-  code: z.string().min(1).max(50),
-  name: z.string().min(2).max(300),
-  description: z.string().max(1000).optional(),
-  acceptanceType: z.nativeEnum(AcceptanceType),
-  operator: z.string().max(20).optional(),
-  minValue: z.number().optional(),
-  maxValue: z.number().optional(),
-  unit: z.string().max(30).optional(),
-  acceptanceText: z.string().max(500).optional(),
-  method: z.string().max(200).optional(),
-  tools: z.string().max(200).optional(),
-  isRequired: z.boolean().default(true),
-  severity: z.nativeEnum(CriteriaSeverity).default(CriteriaSeverity.MAJOR),
-  status: z.nativeEnum(MasterDataStatus).default(MasterDataStatus.DRAFT),
+  processTemplateId: z.string().min(1),
+  code,
+  name,
+  scope,
 });
 
 export const updateAcceptanceCriteriaRequest = z.object({
-  code: z.string().min(1).max(50).optional(),
-  name: z.string().min(2).max(300).optional(),
-  description: z.string().max(1000).optional(),
-  acceptanceType: z.nativeEnum(AcceptanceType).optional(),
-  operator: z.string().max(20).optional(),
-  minValue: z.number().optional(),
-  maxValue: z.number().optional(),
-  unit: z.string().max(30).optional(),
-  acceptanceText: z.string().max(500).optional(),
-  method: z.string().max(200).optional(),
-  tools: z.string().max(200).optional(),
-  isRequired: z.boolean().optional(),
-  severity: z.nativeEnum(CriteriaSeverity).optional(),
-  status: z.nativeEnum(MasterDataStatus).optional(),
+  processTemplateId: z.string().min(1).optional(),
+  code: code.optional(),
+  name: name.optional(),
+  scope: scope.optional(),
 });
 
 export const listAcceptanceCriteriaQuery = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(10),
   search: z.string().optional(),
-  acceptanceType: z.nativeEnum(AcceptanceType).optional(),
-  severity: z.nativeEnum(CriteriaSeverity).optional(),
-  status: z.nativeEnum(MasterDataStatus).optional(),
-  orderBy: z.enum(["code", "name", "acceptanceType", "severity", "createdAt"]).default("code"),
+  processTemplateId: z.string().optional(),
+  orderBy: z.enum(["code", "name", "scope", "createdAt"]).default("code"),
   sortBy: z.enum(["asc", "desc"]).default("asc"),
+});
+
+export const createAcceptanceReferenceRequest = z.object({
+  name: z.string().trim().min(1).max(200),
+  referenceNo: z.string().trim().min(1).max(300),
+  condition: optionalText(300),
+  requirement: z.string().trim().min(1).max(1000),
+  remarks: optionalText(1000),
+  referenceDocumentId: z.string().min(1).nullish(),
+});
+
+export const updateAcceptanceReferenceRequest = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  referenceNo: z.string().trim().min(1).max(300).optional(),
+  condition: optionalText(300),
+  requirement: z.string().trim().min(1).max(1000).optional(),
+  remarks: optionalText(1000),
+  referenceDocumentId: z.string().min(1).nullish(),
+});
+
+export const updateAcceptancePhotoRequest = z.object({
+  caption: optionalText(300),
 });
 
 export type CreateAcceptanceCriteriaRequest = z.infer<typeof createAcceptanceCriteriaRequest>;
 export type UpdateAcceptanceCriteriaRequest = z.infer<typeof updateAcceptanceCriteriaRequest>;
 export type ListAcceptanceCriteriaQuery = z.infer<typeof listAcceptanceCriteriaQuery>;
+export type CreateAcceptanceReferenceRequest = z.infer<typeof createAcceptanceReferenceRequest>;
+export type UpdateAcceptanceReferenceRequest = z.infer<typeof updateAcceptanceReferenceRequest>;
+export type UpdateAcceptancePhotoRequest = z.infer<typeof updateAcceptancePhotoRequest>;

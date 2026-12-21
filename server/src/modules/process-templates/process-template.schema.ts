@@ -32,19 +32,6 @@ export const listProcessTemplatesQuery = z.object({
   sortBy: z.enum(["asc", "desc"]).default("asc"),
 });
 
-export const addProcessCriteriaRequest = z.object({
-  criteriaId: z.string().min(1),
-  sequenceOrder: z.number().int().nonnegative().default(0),
-  isRequired: z.boolean().default(true),
-  applicabilityRule: z.string().max(200).optional(),
-});
-
-export const updateProcessCriteriaRequest = z.object({
-  sequenceOrder: z.number().int().nonnegative().optional(),
-  isRequired: z.boolean().optional(),
-  applicabilityRule: z.string().max(200).optional(),
-});
-
 export const addProcessDependencyRequest = z.object({
   requiredProcessTemplateId: z.string().min(1),
   requiredStatus: z.nativeEnum(ProcessStatusEnum).default(ProcessStatusEnum.COMPLETED),
@@ -61,7 +48,5 @@ export const updateProcessDependencyRequest = z.object({
 export type CreateProcessTemplateRequest = z.infer<typeof createProcessTemplateRequest>;
 export type UpdateProcessTemplateRequest = z.infer<typeof updateProcessTemplateRequest>;
 export type ListProcessTemplatesQuery = z.infer<typeof listProcessTemplatesQuery>;
-export type AddProcessCriteriaRequest = z.infer<typeof addProcessCriteriaRequest>;
-export type UpdateProcessCriteriaRequest = z.infer<typeof updateProcessCriteriaRequest>;
 export type AddProcessDependencyRequest = z.infer<typeof addProcessDependencyRequest>;
 export type UpdateProcessDependencyRequest = z.infer<typeof updateProcessDependencyRequest>;

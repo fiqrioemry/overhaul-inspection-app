@@ -1,12 +1,9 @@
 import { HTTPException } from "hono/http-exception";
 import { ProcessTemplateRepository } from "@/modules/process-templates/process-template.repository";
-import { AcceptanceCriteriaRepository } from "@/modules/acceptance-criteria/acceptance-criteria.repository";
 import {
-  AddProcessCriteriaRequest,
   AddProcessDependencyRequest,
   CreateProcessTemplateRequest,
   ListProcessTemplatesQuery,
-  UpdateProcessCriteriaRequest,
   UpdateProcessDependencyRequest,
   UpdateProcessTemplateRequest,
 } from "@/modules/process-templates/process-template.schema";
@@ -29,6 +26,7 @@ export class ProcessTemplateService {
       isOptional: t.isOptional,
       applicabilityRule: t.applicabilityRule,
       isActive: t.isActive,
+      acceptanceCriteria: t.acceptanceCriteria,
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
     }));
@@ -67,48 +65,10 @@ export class ProcessTemplateService {
     if (!template) {
       throw new HTTPException(404, { message: "Process template not found", cause: "PROCESS_TEMPLATE_NOT_FOUND" });
     }
+    if (template.acceptanceCriteria) {
+      throw new HTTPException(409, { message: "Delete the acceptance criteria of this process template first", cause: "PROCESS_TEMPLATE_HAS_CRITERIA" });
+    }
     await ProcessTemplateRepository.softDelete(id);
-  }
-
-  // Process criteria management
-  static async addCriteria(processTemplateId: string, request: AddProcessCriteriaRequest) {
-    const template = await ProcessTemplateRepository.findById(processTemplateId);
-    if (!template) {
-      throw new HTTPException(404, { message: "Process template not found", cause: "PROCESS_TEMPLATE_NOT_FOUND" });
-    }
-    const criteria = await AcceptanceCriteriaRepository.findById(request.criteriaId);
-    if (!criteria) {
-      throw new HTTPException(404, { message: "Acceptance criteria not found", cause: "CRITERIA_NOT_FOUND" });
-    }
-    const existing = await ProcessTemplateRepository.findCriteriaMapping(processTemplateId, request.criteriaId);
-    if (existing) {
-      throw new HTTPException(409, { message: "This criteria is already mapped to the process template", cause: "CRITERIA_MAPPING_EXISTS" });
-    }
-    return ProcessTemplateRepository.addCriteria(processTemplateId, request);
-  }
-
-  static async listCriteria(processTemplateId: string) {
-    const template = await ProcessTemplateRepository.findById(processTemplateId);
-    if (!template) {
-      throw new HTTPException(404, { message: "Process template not found", cause: "PROCESS_TEMPLATE_NOT_FOUND" });
-    }
-    return ProcessTemplateRepository.listCriteria(processTemplateId);
-  }
-
-  static async updateCriteriaMapping(id: string, request: UpdateProcessCriteriaRequest) {
-    const mapping = await ProcessTemplateRepository.findCriteriaMappingById(id);
-    if (!mapping) {
-      throw new HTTPException(404, { message: "Process criteria mapping not found", cause: "CRITERIA_MAPPING_NOT_FOUND" });
-    }
-    return ProcessTemplateRepository.updateCriteriaMapping(id, request);
-  }
-
-  static async removeCriteriaMapping(id: string) {
-    const mapping = await ProcessTemplateRepository.findCriteriaMappingById(id);
-    if (!mapping) {
-      throw new HTTPException(404, { message: "Process criteria mapping not found", cause: "CRITERIA_MAPPING_NOT_FOUND" });
-    }
-    await ProcessTemplateRepository.deleteCriteriaMapping(id);
   }
 
   // Process dependency management

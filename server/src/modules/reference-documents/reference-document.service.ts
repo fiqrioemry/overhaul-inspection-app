@@ -65,12 +65,13 @@ export class ReferenceDocumentService {
   }
 
   // Soft-deletes the document and flags its file unused; the file-cleanup worker removes the
-  // stored object later.
+  // stored object later. Acceptance references that linked it simply lose the link.
   static async deleteDocument(id: string) {
     const existing = await ReferenceDocumentRepository.findById(id);
     if (!existing) throw this.notFound();
     await pgsql.$transaction(async (tx) => {
       const { fileStorageId } = await ReferenceDocumentRepository.softDelete(tx, id);
+      await tx.acceptanceReference.updateMany({ where: { referenceDocumentId: id }, data: { referenceDocumentId: null } });
       if (fileStorageId) await tx.fileStorage.update({ where: { id: fileStorageId }, data: { isUsed: false } });
     });
   }

@@ -1,4 +1,4 @@
-// Reference documents are a name plus one uploaded file; acceptance criteria no longer need them.
+// Reference documents are a name plus one uploaded file.
 // Storage is stubbed; the rows are real.
 //
 //   bun --env-file=.env.development test tests/integration/reference-documents.test.ts
@@ -8,14 +8,12 @@ import { pgsql } from "@/lib/database";
 import { FileService } from "@/modules/files/file.service";
 import { FileRepository } from "@/modules/files/file.repository";
 import { ReferenceDocumentService } from "@/modules/reference-documents/reference-document.service";
-import { AcceptanceCriteriaService } from "@/modules/acceptance-criteria/acceptance-criteria.service";
 
 const uploadSpy = spyOn(FileService, "uploadFileToStorage").mockResolvedValue(undefined as never);
 const ctx = {} as never;
 const tag = crypto.randomUUID().slice(0, 8);
 const docIds: string[] = [];
 const fileIds = new Set<string>();
-let criteriaId: string | undefined;
 
 const pdf = (name: string) => new File([new Uint8Array([37, 80, 68, 70])], name, { type: "application/pdf" });
 
@@ -28,7 +26,6 @@ async function create(name: string, file: File | undefined = pdf("spec.pdf")) {
 
 afterAll(async () => {
   uploadSpy.mockRestore();
-  if (criteriaId) await pgsql.acceptanceCriteria.deleteMany({ where: { id: criteriaId } });
   await pgsql.referenceDocument.deleteMany({ where: { id: { in: docIds } } });
   await pgsql.fileStorage.deleteMany({ where: { id: { in: [...fileIds] } } });
   await pgsql.$disconnect();
@@ -125,22 +122,5 @@ describe("file cleanup", () => {
     await FileRepository.deleteExpiredFile(doc.file!.id);
     expect(await pgsql.fileStorage.findUnique({ where: { id: doc.file!.id } })).toBeNull();
     expect(await pgsql.referenceDocument.findUnique({ where: { id: doc.id } })).toBeNull();
-  });
-});
-
-describe("acceptance criteria without reference documents", () => {
-  test("can be created and activated with no reference at all", async () => {
-    const created = await AcceptanceCriteriaService.createCriteria({
-      code: `TEST-AC-${tag}`,
-      name: "Visual check",
-      acceptanceType: "PASS_FAIL",
-      isRequired: true,
-      severity: "MAJOR",
-      status: "DRAFT",
-    });
-    criteriaId = created.id;
-    const activated = await AcceptanceCriteriaService.updateCriteria(created.id, { status: "ACTIVE" });
-    expect(activated.status).toBe("ACTIVE");
-    expect("criteriaRefs" in (await AcceptanceCriteriaService.getCriteriaById(created.id))).toBe(false);
   });
 });

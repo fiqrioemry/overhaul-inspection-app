@@ -15,20 +15,10 @@ export interface ProcessTemplateItem {
   isOptional: boolean;
   applicabilityRule: string | null;
   isActive: boolean;
+  /** The acceptance criteria of this process (1:1), or null while it has none. */
+  acceptanceCriteria: { id: string; code: string; name: string; scope: string } | null;
   createdAt: Date;
   updatedAt: Date;
-}
-
-export interface ProcessCriteriaItem {
-  id: string;
-  processTemplateId: string;
-  criteriaId: string;
-  sequenceOrder: number;
-  isRequired: boolean;
-  applicabilityRule: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  criteria: { id: string; code: string; name: string; acceptanceType: string; severity: string };
 }
 
 export interface ProcessDependencyItem {
@@ -44,7 +34,6 @@ export interface ProcessDependencyItem {
 }
 
 export interface ProcessTemplateDetail extends ProcessTemplateItem {
-  processCriteria: ProcessCriteriaItem[];
   dependants: ProcessDependencyItem[];
 }
 
