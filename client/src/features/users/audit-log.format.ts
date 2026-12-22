@@ -1,5 +1,5 @@
 // Turns the audit entries written by the server into short readable lines. Only the user-management
-// actions and login are spelled out; any other action (tank and daily report edits, ...) returns null
+// actions, login and logout are spelled out; any other action (tank and daily report edits, ...) returns null
 // and the page falls back to showing its raw metadata.
 
 import { describeDevice } from "@/utils/userAgent";
@@ -59,6 +59,8 @@ export function describeAuditEntry(log: Pick<UserActivityLogItem, "action" | "me
       const method = meta.method === "two_factor" ? "password and 2FA code" : meta.method === "password" || !meta.method ? "password" : humanize(meta.method);
       return [`Signed in with ${method}`, `IP address: ${meta.ipAddress ? String(meta.ipAddress) : "not recorded"}`, `Device: ${describeDevice(meta.userAgent as string | undefined)}`];
     }
+    case "logout":
+      return ["Signed out", `IP address: ${meta.ipAddress ? String(meta.ipAddress) : "not recorded"}`, `Device: ${describeDevice(meta.userAgent as string | undefined)}`];
     case "delete_user":
       return [`Deleted ${show(meta.email)}`];
     default:
