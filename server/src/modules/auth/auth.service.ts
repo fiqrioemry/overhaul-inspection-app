@@ -258,9 +258,17 @@ export class AuthService {
     };
   }
 
-  static async logout(c: Context, sessionId: string): Promise<void> {
+  static async logout(c: Context, sessionId: string, userId: string): Promise<void> {
+    // The session is removed and the audit entry written together: no entry for a logout that failed.
+    await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      await SessionRepository.deleteSessionBySessionId(sessionId, tx);
+      await UserRepository.createActivityLog(tx, {
+        userId,
+        action: userAction.LOGOUT,
+        metadata: { ipAddress: getClientIp(c), userAgent: c.req.header("user-agent") ?? "unknown" },
+      });
+    });
     clearSessionToken(c);
-    await SessionRepository.deleteSessionBySessionId(sessionId);
   }
 
   static async logoutAll(c: Context, userId: string): Promise<void> {

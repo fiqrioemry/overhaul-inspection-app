@@ -26,7 +26,7 @@ export class AuthController {
 
   static async logout(c: Context) {
     const user = await c.get("user");
-    await AuthService.logout(c, user.ssid);
+    await AuthService.logout(c, user.ssid, user.userId);
     return responseOK(c, authSuccessMessage.LOGOUT_SUCCESS);
   }
 
