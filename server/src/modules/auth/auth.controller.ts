@@ -44,7 +44,7 @@ export class AuthController {
 
   static async getSessions(c: Context) {
     const user = await c.get("user");
-    const response = await AuthService.getSessions(c, user.userId);
+    const response = await AuthService.getSessions(c, user.userId, user.ssid);
     return responseOK(c, authSuccessMessage.GET_SESSIONS_SUCCESS, response);
   }
 

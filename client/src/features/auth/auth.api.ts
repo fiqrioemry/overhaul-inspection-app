@@ -5,12 +5,13 @@ import type { MeResponse } from "@/types/users.type";
 import type { ResponseOK, ResponseSuccess } from "@/types/response.type";
 import type { ForgotPasswordFormValues, LoginFormValues, ResetPasswordFormValues } from "@/schemas/auth.schema";
 
+// Shape of GET /auth/sessions. `isCurrent` marks the session this request was made with.
 export interface Session {
   id: string;
   userAgent: string | null;
   ipAddress: string | null;
-  createdAt: string;
-  lastUsedAt: string | null;
+  loginAt: string;
+  expiresAt: string;
   isCurrent: boolean;
 }
 

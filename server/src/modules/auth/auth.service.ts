@@ -268,7 +268,7 @@ export class AuthService {
     clearSessionToken(c);
   }
 
-  static async getSessions(c: Context, userId: string): Promise<sessionResponse[]> {
+  static async getSessions(c: Context, userId: string, currentSessionId: string): Promise<sessionResponse[]> {
     const result = await SessionRepository.findSessionsByUserId(userId);
 
     return result.map((session: any) => ({
@@ -278,6 +278,7 @@ export class AuthService {
       ipAddress: session.ipAddress,
       expiresAt: session.expiresAt,
       loginAt: session.createdAt,
+      isCurrent: session.id === currentSessionId,
     }));
   }
 

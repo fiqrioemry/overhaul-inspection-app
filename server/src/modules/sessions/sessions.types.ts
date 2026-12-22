@@ -5,6 +5,8 @@ type sessionResponse = {
   ipAddress: string | null;
   expiresAt: Date;
   loginAt: Date;
+  /** True for the session the request was made with. */
+  isCurrent: boolean;
 };
 
 type createSessionData = {

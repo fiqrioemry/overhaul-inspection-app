@@ -73,6 +73,16 @@ describe("session IP address", () => {
     expect(data.find((s) => s.id === session.id)?.ipAddress).toBe(CLIENT);
   });
 
+  test("the list marks only the session the request was made with as current", async () => {
+    const first = await login();
+    const second = await login();
+    const res = await app.request("/auth/sessions", { headers: { Cookie: second.cookie } });
+    const { data } = (await res.json()) as { data: { id: string; isCurrent: boolean }[] };
+
+    expect(data.find((s) => s.id === second.session.id)?.isCurrent).toBe(true);
+    expect(data.find((s) => s.id === first.session.id)?.isCurrent).toBe(false);
+  });
+
   test("without Cloudflare the first X-Forwarded-For entry is used and junk is ignored", async () => {
     expect((await login({ "X-Forwarded-For": `${CLIENT}, ${EDGE}` })).session.ipAddress).toBe(CLIENT);
     expect((await login({ "X-Forwarded-For": "not-an-ip" })).session.ipAddress).toBeNull();
