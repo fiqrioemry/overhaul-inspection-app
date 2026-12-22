@@ -1,28 +1,24 @@
 // src/pages/ProfilePage.tsx
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, formatDistanceToNow } from "date-fns";
-import { Camera, Laptop, LogOut, Shield, Trash2, User } from "lucide-react";
+import { Laptop, LogOut, Shield, Trash2, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import ShortTextField from "@/components/fields/ShortTextField";
 import PasswordField from "@/components/fields/PasswordField";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
-import { useAuthStore } from "@/stores/auth.store";
+import ProfileTab from "@/features/auth/components/ProfileTab";
 import {
-  useUpdateProfile,
-  useUpdateAvatar,
   useChangePassword,
   useSessions,
   useDeleteSession,
@@ -30,20 +26,7 @@ import {
 } from "@/features/auth/auth.query";
 import { ROUTES } from "@/constants/route.constant";
 
-function userInitials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
-}
-
 // ── Schemas ──────────────────────────────────────────────────────────────────
-
-const profileSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-});
 
 const changePasswordSchema = z
   .object({
@@ -60,97 +43,7 @@ const changePasswordSchema = z
     path: ["confirmPassword"],
   });
 
-type ProfileFormValues = z.infer<typeof profileSchema>;
 type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
-
-// ── Profile tab ───────────────────────────────────────────────────────────────
-
-function ProfileTab() {
-  const user = useAuthStore((s) => s.user);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-  const updateProfile = useUpdateProfile();
-  const updateAvatar = useUpdateAvatar();
-
-  const { control, handleSubmit, formState: { isDirty } } = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { name: user?.name ?? "" },
-  });
-
-  function onSubmit(values: ProfileFormValues) {
-    updateProfile.mutate(values);
-  }
-
-  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) updateAvatar.mutate(file);
-    e.target.value = "";
-  }
-
-  return (
-    <div className="space-y-6 max-w-lg">
-      <Card>
-        <CardHeader>
-          <CardTitle>Avatar</CardTitle>
-          <CardDescription>Click the avatar to upload a new photo.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-4">
-            <div className="relative group w-20 h-20">
-              <Avatar className="size-20">
-                <AvatarImage src={user?.avatar ?? undefined} alt={user?.name} />
-                <AvatarFallback className="text-xl">{user?.name ? userInitials(user.name) : "?"}</AvatarFallback>
-              </Avatar>
-              <button
-                type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                disabled={updateAvatar.isPending}
-                className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
-              >
-                <Camera className="size-5 text-white" />
-              </button>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleAvatarChange}
-              />
-            </div>
-            <div>
-              <p className="font-medium">{user?.name}</p>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
-              <p className="text-xs text-muted-foreground mt-1 capitalize">{user?.role?.replace("_", " ")}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Personal Information</CardTitle>
-          <CardDescription>Update your display name.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <ShortTextField control={control} name="name" label="Full Name" placeholder="Your name" />
-
-            <div className="space-y-1">
-              <p className="text-sm font-medium leading-none">Email</p>
-              <p className="text-sm text-muted-foreground border rounded-md px-3 py-2 bg-muted/50">
-                {user?.email}
-              </p>
-              <p className="text-xs text-muted-foreground">Email cannot be changed.</p>
-            </div>
-
-            <Button type="submit" disabled={!isDirty || updateProfile.isPending}>
-              {updateProfile.isPending ? "Saving…" : "Save Changes"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 // ── Security tab ──────────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 // src/features/auth/auth.api.ts
 import api from "@/lib/axios";
 import { AUTH_ENDPOINTS, OAUTH_ENDPOINTS, USER_ENDPOINTS, type OAuthProviderKey } from "@/constants/auth.constant";
-import type { AuthUser, MeResponse } from "@/types/users.type";
+import type { MeResponse } from "@/types/users.type";
 import type { ResponseOK, ResponseSuccess } from "@/types/response.type";
 import type { ForgotPasswordFormValues, LoginFormValues, ResetPasswordFormValues } from "@/schemas/auth.schema";
 
@@ -59,16 +59,16 @@ export function redirectToOAuth(provider: OAuthProviderKey): void {
   window.location.href = `${baseURL}${OAUTH_ENDPOINTS[provider]}`;
 }
 
-export async function updateProfile(data: UpdateProfilePayload): Promise<AuthUser> {
-  const res = await api.put<ResponseSuccess<AuthUser>>(USER_ENDPOINTS.updateProfile, data);
-  return res.data.data!;
+export async function updateProfile(data: UpdateProfilePayload): Promise<ResponseOK> {
+  const res = await api.put<ResponseOK>(USER_ENDPOINTS.updateProfile, data);
+  return res.data;
 }
 
-export async function updateAvatar(file: File): Promise<AuthUser> {
+export async function updateAvatar(file: File): Promise<ResponseOK> {
   const formData = new FormData();
   formData.append("avatar", file);
-  const res = await api.patch<ResponseSuccess<AuthUser>>(USER_ENDPOINTS.updateAvatar, formData);
-  return res.data.data!;
+  const res = await api.patch<ResponseOK>(USER_ENDPOINTS.updateAvatar, formData);
+  return res.data;
 }
 
 export async function changePassword(data: ChangePasswordPayload): Promise<ResponseOK> {

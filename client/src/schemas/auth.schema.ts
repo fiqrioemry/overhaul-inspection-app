@@ -38,6 +38,12 @@ export const resetPasswordSchema = () =>
       path: ["confirmPassword"],
     });
 
+export const updateProfileSchema = () =>
+  z.object({
+    name: z.string().trim().min(1, t("nameRequired")).max(100, t("nameMax", { count: 100 })),
+  });
+
+export type UpdateProfileFormValues = z.infer<ReturnType<typeof updateProfileSchema>>;
 export type LoginFormValues = z.infer<ReturnType<typeof loginSchema>>;
 export type ForgotPasswordFormValues = z.infer<ReturnType<typeof forgotPasswordSchema>>;
 export type ResetPasswordFormValues = z.infer<ReturnType<typeof resetPasswordSchema>>;

@@ -15,6 +15,8 @@ interface ImageCropDialogProps {
   aspect?: number;
   /** Shows the crop selection as a circle guide; the exported image itself is still a rectangle. */
   circularCrop?: boolean;
+  /** Longest side, in pixels, the exported image is scaled down to. Omit to keep the source resolution. */
+  maxDimension?: number;
   /** Called with the cropped image, re-encoded as a File with the original name and type. */
   onConfirm: (file: File) => void;
 }
@@ -27,20 +29,24 @@ function centeredCrop(width: number, height: number, aspect: number): Crop {
   return centerCrop(makeAspectCrop({ unit: "%", width: 90 }, aspect, width, height), width, height);
 }
 
-function getCroppedFile(image: HTMLImageElement, crop: PixelCrop, fileName: string, mimeType: string): Promise<File> {
+function getCroppedFile(image: HTMLImageElement, crop: PixelCrop, fileName: string, mimeType: string, maxDimension?: number): Promise<File> {
   // crop.x/y/width/height are in on-screen pixels (relative to the rendered <img>); scale them up
   // to the source image's natural resolution so the export isn't limited to display size.
   const scaleX = image.naturalWidth / image.width;
   const scaleY = image.naturalHeight / image.height;
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(crop.width * scaleX));
-  canvas.height = Math.max(1, Math.round(crop.height * scaleY));
+  const sourceWidth = crop.width * scaleX;
+  const sourceHeight = crop.height * scaleY;
+  // Only ever scales down, so a small image is never blown up.
+  const shrink = maxDimension ? Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight)) : 1;
+  canvas.width = Math.max(1, Math.round(sourceWidth * shrink));
+  canvas.height = Math.max(1, Math.round(sourceHeight * shrink));
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return Promise.reject(new Error("Canvas is not supported in this browser."));
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(image, crop.x * scaleX, crop.y * scaleY, crop.width * scaleX, crop.height * scaleY, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, crop.x * scaleX, crop.y * scaleY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -57,7 +63,7 @@ function getCroppedFile(image: HTMLImageElement, crop: PixelCrop, fileName: stri
   });
 }
 
-export default function ImageCropDialog({ open, onOpenChange, file, aspect = 1, circularCrop, onConfirm }: ImageCropDialogProps) {
+export default function ImageCropDialog({ open, onOpenChange, file, aspect = 1, circularCrop, maxDimension, onConfirm }: ImageCropDialogProps) {
   // Derived straight from `file`, not effect-driven state: object URL creation is synchronous,
   // so there's nothing to synchronize after render — only the revoke on change/unmount is a
   // real effect.
@@ -89,7 +95,7 @@ export default function ImageCropDialog({ open, onOpenChange, file, aspect = 1, 
     setIsExporting(true);
     try {
       const mimeType = OUTPUT_TYPES.has(file.type) ? file.type : "image/png";
-      const cropped = await getCroppedFile(imgRef.current, completedCrop, file.name, mimeType);
+      const cropped = await getCroppedFile(imgRef.current, completedCrop, file.name, mimeType, maxDimension);
       onConfirm(cropped);
       onOpenChange(false);
     } finally {

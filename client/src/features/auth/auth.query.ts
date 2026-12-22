@@ -92,14 +92,15 @@ export function useVerifyEmail() {
   });
 }
 
+// The profile and avatar endpoints answer with a message only, so the store is updated from what was
+// sent (name) or re-fetched from /auth/me (avatar URL) rather than from the response body.
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
-  const setAuth = useAuthStore((s) => s.setAuth);
-  const permissions = useAuthStore((s) => s.permissions);
   return useMutation({
     mutationFn: (data: UpdateProfilePayload) => updateProfile(data),
-    onSuccess: (user) => {
-      setAuth({ user, permissions });
+    onSuccess: (_res, variables) => {
+      const { user, permissions, setAuth } = useAuthStore.getState();
+      if (user) setAuth({ user: { ...user, name: variables.name }, permissions });
       queryClient.invalidateQueries({ queryKey: AUTH_KEYS.me });
       toast.success("Profile updated successfully");
     },
@@ -111,12 +112,9 @@ export function useUpdateProfile() {
 
 export function useUpdateAvatar() {
   const queryClient = useQueryClient();
-  const setAuth = useAuthStore((s) => s.setAuth);
-  const permissions = useAuthStore((s) => s.permissions);
   return useMutation({
     mutationFn: (file: File) => updateAvatar(file),
-    onSuccess: (user) => {
-      setAuth({ user, permissions });
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUTH_KEYS.me });
       toast.success("Avatar updated successfully");
     },
