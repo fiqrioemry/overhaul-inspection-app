@@ -10,6 +10,7 @@
   "passwordsDoNotMatch": "Kata sandi tidak sama",
   "newPasswordsDoNotMatch": "Kata sandi baru tidak sama",
   "confirmPasswordRequired": "Harap konfirmasi kata sandi baru kamu",
+  "newPasswordSameAsCurrent": "Kata sandi baru harus berbeda dari kata sandi saat ini",
   "currentPasswordRequired": "Kata sandi saat ini wajib diisi",
 
   "nameRequired": "Nama wajib diisi",

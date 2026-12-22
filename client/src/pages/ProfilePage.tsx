@@ -1,8 +1,5 @@
 // src/pages/ProfilePage.tsx
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { format, formatDistanceToNow } from "date-fns";
 import { Laptop, LogOut, Shield, Trash2, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -13,97 +10,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import PasswordField from "@/components/fields/PasswordField";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
+import SecurityTab from "@/features/auth/components/SecurityTab";
 import ProfileTab from "@/features/auth/components/ProfileTab";
 import {
-  useChangePassword,
   useSessions,
   useDeleteSession,
   useRevokeAllSessions,
 } from "@/features/auth/auth.query";
 import { ROUTES } from "@/constants/route.constant";
-
-// ── Schemas ──────────────────────────────────────────────────────────────────
-
-const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z
-      .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Z]/, "Must contain at least one uppercase letter")
-      .regex(/[0-9]/, "Must contain at least one number"),
-    confirmPassword: z.string().min(1, "Please confirm your new password"),
-  })
-  .refine((d) => d.newPassword === d.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
-
-type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
-
-// ── Security tab ──────────────────────────────────────────────────────────────
-
-function SecurityTab() {
-  const changePasswordMutation = useChangePassword();
-
-  const { control, handleSubmit, reset, formState: { isDirty } } = useForm<ChangePasswordFormValues>({
-    resolver: zodResolver(changePasswordSchema),
-    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
-  });
-
-  function onSubmit(values: ChangePasswordFormValues) {
-    changePasswordMutation.mutate(
-      { currentPassword: values.currentPassword, newPassword: values.newPassword, confirmPassword: values.confirmPassword },
-      { onSuccess: () => reset() },
-    );
-  }
-
-  return (
-    <div className="space-y-6 max-w-lg">
-      <Card>
-        <CardHeader>
-          <CardTitle>Change Password</CardTitle>
-          <CardDescription>
-            Enter your current password and choose a new one. New password must be at least 8
-            characters and contain an uppercase letter and a number.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <PasswordField
-              control={control}
-              name="currentPassword"
-              label="Current Password"
-              placeholder="••••••••"
-              autoComplete="current-password"
-            />
-            <PasswordField
-              control={control}
-              name="newPassword"
-              label="New Password"
-              placeholder="••••••••"
-              autoComplete="new-password"
-            />
-            <PasswordField
-              control={control}
-              name="confirmPassword"
-              label="Confirm New Password"
-              placeholder="••••••••"
-              autoComplete="new-password"
-            />
-            <Button type="submit" disabled={!isDirty || changePasswordMutation.isPending}>
-              {changePasswordMutation.isPending ? "Updating…" : "Update Password"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 // ── Sessions tab ──────────────────────────────────────────────────────────────
 

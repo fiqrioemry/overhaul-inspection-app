@@ -38,11 +38,30 @@ export const resetPasswordSchema = () =>
       path: ["confirmPassword"],
     });
 
+// Same rules as the server's changePasswordRequest (passwordValidation + matching confirmation).
+// "Different from the current password" is an extra client-side nudge the server does not enforce.
+export const changePasswordSchema = () =>
+  z
+    .object({
+      currentPassword: z.string().min(1, t("currentPasswordRequired")),
+      newPassword: passwordValidation(),
+      confirmPassword: z.string().min(1, t("confirmPasswordRequired")),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: t("newPasswordsDoNotMatch"),
+      path: ["confirmPassword"],
+    })
+    .refine((data) => !data.newPassword || data.newPassword !== data.currentPassword, {
+      message: t("newPasswordSameAsCurrent"),
+      path: ["newPassword"],
+    });
+
 export const updateProfileSchema = () =>
   z.object({
     name: z.string().trim().min(1, t("nameRequired")).max(100, t("nameMax", { count: 100 })),
   });
 
+export type ChangePasswordFormValues = z.infer<ReturnType<typeof changePasswordSchema>>;
 export type UpdateProfileFormValues = z.infer<ReturnType<typeof updateProfileSchema>>;
 export type LoginFormValues = z.infer<ReturnType<typeof loginSchema>>;
 export type ForgotPasswordFormValues = z.infer<ReturnType<typeof forgotPasswordSchema>>;

@@ -124,11 +124,17 @@ export function useUpdateAvatar() {
   });
 }
 
+// The server ends every session of the user when the password changes (this device included), so
+// the local auth state and cached data are dropped too; the caller sends the user to the login page.
 export function useChangePassword() {
+  const queryClient = useQueryClient();
+  const clearAuth = useAuthStore((s) => s.clearAuth);
   return useMutation({
     mutationFn: (data: ChangePasswordPayload) => changePassword(data),
     onSuccess: () => {
-      toast.success("Password changed successfully");
+      clearAuth();
+      queryClient.clear();
+      toast.success("Password changed. Please sign in again with your new password.");
     },
     onError: (err: { message: string }) => {
       toast.error(err.message);

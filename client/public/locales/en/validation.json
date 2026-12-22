@@ -10,6 +10,7 @@
   "passwordsDoNotMatch": "Passwords do not match",
   "newPasswordsDoNotMatch": "New passwords do not match",
   "confirmPasswordRequired": "Please confirm your new password",
+  "newPasswordSameAsCurrent": "New password must be different from your current password",
   "currentPasswordRequired": "Current password is required",
 
   "nameRequired": "Name is required",
