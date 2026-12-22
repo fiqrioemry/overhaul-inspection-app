@@ -100,8 +100,9 @@ export class SessionRepository {
     return count;
   }
 
-  static async deleteSessionBySessionId(sessionId: string): Promise<void> {
-    await database.session.delete({
+  static async deleteSessionBySessionId(sessionId: string, tx: Prisma.TransactionClient | null = null): Promise<void> {
+    const db = tx ?? database;
+    await db.session.delete({
       where: { id: sessionId },
     });
   }

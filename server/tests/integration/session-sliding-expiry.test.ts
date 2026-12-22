@@ -120,6 +120,18 @@ describe("session IP address", () => {
     expect(logs[0].metadata).toEqual({ ipAddress: CLIENT, userAgent: ua, method: "password" });
   });
 
+  test("logout removes the session and writes a logout audit entry with address and device", async () => {
+    const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile Safari/604.1";
+    const { cookie, session } = await login();
+
+    const res = await app.request("/auth/logout", { method: "POST", headers: { Cookie: cookie, "CF-Connecting-IP": CLIENT, "User-Agent": ua } });
+    expect(res.status).toBe(200);
+
+    expect(await pgsql.session.findUnique({ where: { id: session.id } })).toBeNull();
+    const log = await pgsql.userActivityLog.findFirstOrThrow({ where: { userId, action: "logout" }, orderBy: { createdAt: "desc" } });
+    expect(log.metadata).toEqual({ ipAddress: CLIENT, userAgent: ua });
+  });
+
   test("a session without an address gets one on its next request", async () => {
     const { cookie, session } = await login();
     expect(session.ipAddress).toBeNull();
