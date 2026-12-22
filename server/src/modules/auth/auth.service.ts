@@ -282,14 +282,14 @@ export class AuthService {
     }));
   }
 
-  static async deleteSession(c: Context, sessionId: string): Promise<void> {
-    const session = await SessionRepository.getSessionById(sessionId);
+  static async deleteSession(c: Context, userId: string, sessionId: string): Promise<void> {
+    // A session that belongs to someone else gets the same 404 as one that does not exist, so ids
+    // cannot be probed and nobody can sign another user out.
+    const deleted = await SessionRepository.deleteSessionByIdAndUserId(sessionId, userId);
 
-    if (!session) {
+    if (deleted === 0) {
       throw new HTTPException(404, { message: authErrorMessage.SESSION_NOT_FOUND, cause: authErrorCode.SESSION_NOT_FOUND });
     }
-
-    await SessionRepository.deleteSessionBySessionId(sessionId);
   }
 
   static async changePassword(c: Context, userId: string, request: ChangePasswordRequest): Promise<void> {

@@ -83,6 +83,28 @@ describe("session IP address", () => {
     expect(data.find((s) => s.id === first.session.id)?.isCurrent).toBe(false);
   });
 
+  test("a session can be revoked by its owner but not by another user", async () => {
+    const owner = await login();
+    const other = await pgsql.user.create({
+      data: { email: `test-other-${crypto.randomUUID()}@example.test`, name: "Other User", role: RoleEnum.INSPECTOR, status: StatusEnum.ACTIVE, verifiedAt: new Date(), passwordHash: await hashPassword(password) },
+    });
+    try {
+      const otherLogin = await app.request("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: other.email, password }) });
+      expect(otherLogin.status).toBe(200);
+      const otherCookie = otherLogin.headers.getSetCookie().find((c) => c.startsWith(`${redisConfig.TOKEN_PREFIX_DEFAULT}=`))!.split(";")[0];
+
+      const stolen = await app.request(`/auth/sessions/${owner.session.id}`, { method: "DELETE", headers: { Cookie: otherCookie } });
+      expect(stolen.status).toBe(404);
+      expect(await pgsql.session.findUnique({ where: { id: owner.session.id } })).not.toBeNull();
+
+      const own = await app.request(`/auth/sessions/${owner.session.id}`, { method: "DELETE", headers: { Cookie: owner.cookie } });
+      expect(own.status).toBe(200);
+      expect(await pgsql.session.findUnique({ where: { id: owner.session.id } })).toBeNull();
+    } finally {
+      await pgsql.user.delete({ where: { id: other.id } });
+    }
+  });
+
   test("without Cloudflare the first X-Forwarded-For entry is used and junk is ignored", async () => {
     expect((await login({ "X-Forwarded-For": `${CLIENT}, ${EDGE}` })).session.ipAddress).toBe(CLIENT);
     expect((await login({ "X-Forwarded-For": "not-an-ip" })).session.ipAddress).toBeNull();

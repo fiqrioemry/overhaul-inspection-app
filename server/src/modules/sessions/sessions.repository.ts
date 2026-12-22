@@ -91,16 +91,18 @@ export class SessionRepository {
     });
   }
 
+  // Scoped to the owner in the same statement, so there is no gap between "is it theirs?" and
+  // the delete. Returns how many rows were removed (0 = no such session for this user).
+  static async deleteSessionByIdAndUserId(sessionId: string, userId: string): Promise<number> {
+    const { count } = await database.session.deleteMany({
+      where: { id: sessionId, userId },
+    });
+    return count;
+  }
+
   static async deleteSessionBySessionId(sessionId: string): Promise<void> {
     await database.session.delete({
       where: { id: sessionId },
-    });
-  }
-
-  static async getSessionById(sessionId: string): Promise<{ id: string } | null> {
-    return await database.session.findUnique({
-      where: { id: sessionId },
-      select: { id: true },
     });
   }
 }

@@ -49,8 +49,9 @@ export class AuthController {
   }
 
   static async deleteSession(c: Context) {
+    const user = await c.get("user");
     const sessionId = c.req.param("sessionId");
-    await AuthService.deleteSession(c, sessionId);
+    await AuthService.deleteSession(c, user.userId, sessionId);
     return responseOK(c, authSuccessMessage.DELETE_SESSION_SUCCESS);
   }
 
